@@ -12,6 +12,7 @@
 #  GNU General Public License for more details.
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+from numpy import ndarray
 from scipy.interpolate import interp1d
 from scipy.optimize import fmin
 
@@ -36,7 +37,7 @@ class Polar:
 
     """
 
-    def __init__(self, cl, cd, alpha=None):
+    def __init__(self, cl: ndarray, cd: ndarray, alpha: ndarray|None = None):
         self._definition_CL = cl
         self._definition_CD = cd
 

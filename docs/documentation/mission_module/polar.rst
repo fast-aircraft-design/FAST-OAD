@@ -22,3 +22,17 @@ Polar class
    :undoc-members:
    :show-inheritance:
 
+**Example:**
+
+.. code-block:: python
+
+    AR = 10
+    oswald = 0.9
+    a = 2*np.pi/(1+2/(AR)) # High aspect ratio straight wing 3d CL_alpha
+    alpha = np.linspace(0,15,151) # Generate Angle of attack in degree
+    cl = a * np.deg2rad(alpha)
+    cd = 0.0100 + cl**2/(np.pi*oswald*AR)
+    # Build Polar instance
+    polar = Polar(cl,cd,alpha)
+    # Get the drag associated to a particular CL
+    CD = polar(0.25)

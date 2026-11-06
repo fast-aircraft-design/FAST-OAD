@@ -96,8 +96,6 @@ class UnchangedPolar(AbstractPolarModifier):
 class GroundEffectRaymer(AbstractPolarModifier):
     """Evaluates drag increase due to ground effect using Raymer's model.
 
-    Reference: *Aircraft Design: A Conceptual Approach*, D. Raymer, p. 304.
-
     The ground effect is computed from the altitude of the flight point relative
     to the ground, the wingspan, and the main landing gear height. The induced
     drag is increased by a factor that depends on the proximity to the ground.
@@ -131,6 +129,8 @@ class GroundEffectRaymer(AbstractPolarModifier):
 
     def modify_polar(self, polar: Polar, flight_point: FlightPoint) -> Polar:
         """Compute the ground effect drag increase and return a modified polar.
+
+        Based on :cite:`raymer_aircraft_1992`
 
         :param polar: the original Polar instance to modify
         :param flight_point: a FlightPoint instance containing the flight conditions
