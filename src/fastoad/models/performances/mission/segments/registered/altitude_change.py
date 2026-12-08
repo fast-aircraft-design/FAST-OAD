@@ -50,12 +50,14 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
 
         - constant true airspeed (TAS)
         - constant equivalent airspeed (EAS)
+        - constant calibrated airspeed (CAS)
         - constant Mach number
 
         Target should have :code:`"constant"` as definition for one parameter among
-        :code:`true_airspeed`, :code:`equivalent_airspeed` or :code:`mach`.
+        :code:`true_airspeed`, :code:`equivalent_airspeed`, :code:`calibrated_airspeed` or
+        :code:`mach`.
         All computed flight points will use the corresponding **start** value.
-        The two other speed values will be computed accordingly.
+        The other speeds values will be computed accordingly.
 
         If not "constant" parameter is set, constant TAS is assumed.
 
@@ -70,8 +72,8 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
             - :attr:`OPTIMAL_FLIGHT_LEVEL`: same as above, except that altitude will be rounded to
               the nearest flight level (multiple of 100 feet).
 
-        - For a speed target, as explained above, one value  TAS, EAS or Mach must be
-          :code:`"constant"`. One of the two other ones can be set as target.
+        - For a speed target, as explained above, one value  TAS, EAS, CAS or Mach must be
+          :code:`"constant"`. One of the others ones can be set as target.
 
         In any case, the achieved value will be capped so it respects
         :attr:`maximum_flight_level`.
@@ -121,6 +123,9 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
             start.true_airspeed = atm.true_airspeed
         elif target.mach == self.constant_value_name:
             atm.mach = start.mach
+            start.true_airspeed = atm.true_airspeed
+        elif target.calibrated_airspeed == self.constant_value_name:
+            atm.calibrated_airspeed = start.calibrated_airspeed
             start.true_airspeed = atm.true_airspeed
 
         if (
@@ -177,8 +182,13 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
                 and target.equivalent_airspeed != self.constant_value_name
             ):
                 distance_to_target = target.equivalent_airspeed - current.equivalent_airspeed
-            elif target.mach is not None and target.mach != self.constant_value_name:
+            elif target.mach and target.mach != self.constant_value_name:
                 distance_to_target = target.mach - current.mach
+            elif (
+                target.calibrated_airspeed
+                and target.calibrated_airspeed != self.constant_value_name
+            ):
+                distance_to_target = target.calibrated_airspeed - current.calibrated_airspeed
 
         if distance_to_target is None:
             raise FastFlightSegmentIncompleteFlightPointError(
@@ -195,13 +205,16 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
         # First, as target speed is expected to be set to self.constant_value_name for one
         # parameter. Let's get the real value from start point.
         target_speed = copy(target)
-        for speed_param in ["true_airspeed", "equivalent_airspeed", "mach"]:
+        for speed_param in ["true_airspeed", "equivalent_airspeed", "calibrated_airspeed", "mach"]:
             if isinstance(getattr(target_speed, speed_param), str):
                 setattr(target_speed, speed_param, getattr(start, speed_param))
         # Now, let's compute target Mach number
         atm = self._get_atmosphere_point(max(target.altitude, current.altitude))
         if target_speed.equivalent_airspeed:
             atm.equivalent_airspeed = target_speed.equivalent_airspeed
+            target_speed.true_airspeed = atm.true_airspeed
+        if target_speed.calibrated_airspeed:
+            atm.calibrated_airspeed = target_speed.calibrated_airspeed
             target_speed.true_airspeed = atm.true_airspeed
         if target_speed.true_airspeed:
             atm.true_airspeed = target_speed.true_airspeed
