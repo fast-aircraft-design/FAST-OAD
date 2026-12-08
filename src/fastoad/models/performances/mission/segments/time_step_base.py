@@ -302,6 +302,8 @@ class AbstractTimeStepFlightSegment(
             next_point.equivalent_airspeed = start.equivalent_airspeed
         elif self.target.mach == self.constant_value_name:
             next_point.mach = start.mach
+        elif self.target.calibrated_airspeed == self.constant_value_name:
+            next_point.calibrated_airspeed = start.calibrated_airspeed
         else:
             next_point.true_airspeed = previous.true_airspeed + time_step * previous.acceleration
 
