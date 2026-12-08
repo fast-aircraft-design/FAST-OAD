@@ -158,8 +158,8 @@ achieved at the specify instant in the mission by setting the start mass input a
 .. list-attributes-for:: speed_change
 
 A :code:`speed_change` segment simulates an acceleration or deceleration flight part, at constant
-altitude and thrust rate. It ends when the target speed (mach, true_airspeed or
-equivalent_airspeed) is reached.
+altitude and thrust rate. It ends when the target speed (mach, true_airspeed,
+equivalent_airspeed or calibrated_speed) is reached.
 
 **Example:**
 
@@ -191,7 +191,7 @@ An :code:`altitude_change` segment simulates a climb or descent flight part at c
 Typically, it ends when the target altitude is reached.
 
 But also, a target speed, or CL, can be set, while keeping another speed constant (e.g. climbing up to
-Mach 0.8 while keeping equivalent_airspeed constant).
+Mach 0.8 while keeping equivalent_airspeed or calibrated_airspeed constant).
 
 If :code:`maximum_CL` is provided, the segment will ensure no point exceeds this limit. If the
 starting point already exceeds :code:`maximum_CL`, the segment is skipped and a warning is issued.
@@ -211,6 +211,18 @@ than the original altitude target (the climb stops when the maximum CL is reache
         value: 10000.
         unit: ft
       equivalent_airspeed: constant
+
+.. code-block:: yaml
+
+    segment: altitude_change
+    polar: data:aerodynamics:aircraft:high_speed    # High speed aerodynamic polar
+    engine_setting: descent
+    thrust_rate: 0.4                            # Low throttle
+    target:                                     # Descent down to 25000. feet at constant CAS
+      altitude:
+        value: 25000.
+        unit: ft
+      calibrated_airspeed: constant
 
 .. code-block:: yaml
 
