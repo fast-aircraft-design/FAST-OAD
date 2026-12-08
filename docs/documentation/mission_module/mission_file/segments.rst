@@ -216,7 +216,7 @@ than the original altitude target (the climb stops when the maximum CL is reache
 
     segment: altitude_change
     polar: data:aerodynamics:aircraft:high_speed    # High speed aerodynamic polar
-    engine_setting: descent
+    engine_setting: cruise
     thrust_rate: 0.4                            # Low throttle
     target:                                     # Descent down to 25000. feet at constant CAS
       altitude:
