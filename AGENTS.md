@@ -25,8 +25,12 @@ Project context:
    drive-by fix, no reformatting of untouched code.
 2. **Never modify source code** in a test or documentation task. If you find
    a bug, a wrong docstring, or a suspicious result: do NOT fix it, report
-   it in a separate "Findings" list in your answer.
-3. **No new dependency** without explicit user approval.
+   it in a separate "Findings" list in your answer. If the requested work 
+   cannot be correct without a source change, say so and let the user decide.
+3. **No new dependency** and no modification of configuration files
+   (`pyproject.toml`, `ruff.toml`, `.github/`, pre-commit config) without
+   explicit user approval. No command that modifies the environment
+   (`uv add`, `pip install`) unless asked.
 4. **Traceability of values**: every numeric value you introduce (tolerance,
    reference result, default input) must come from the provided code, an
    existing test, repository data, or cited literature. If you had to
@@ -150,4 +154,4 @@ Before returning your answer, verify and confirm:
 - [ ] I ran the unit tests I created or modified; I ran integration tests only if
       legacy code was modified (at the end of my work), or I stated why not.
    - [ ] I checked the result against the user's original request and verified that
-      each requested outcome is addressed, without adding unrequested work.
+      each requested outcome is addressed, without adding unrequested work.
