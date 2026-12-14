@@ -81,8 +81,10 @@ Apply the transversal rules, plus:
    - No dependency on the plugin registry or external files unless the
      tested code itself requires it; if needed, use the repository's
      existing test fixtures and resources.
-5. **Isolation**: tests must pass with only the package installed
-   (`poetry install`, `pytest`). No network access, no absolute paths.
+5. **Isolation**: tests must pass with  the environment installed (`uv sync`) and no
+   extra setup. No network, no absolute paths. New tests must not depend on
+   execution order, on global state mutated by other tests, or on files created by
+   earlier tests.
 6. **Completeness**: the test file must pass as-is. It is OK (and
    expected) to start from the docstrings and `add_input`/`add_output`
    declarations rather than guessing behavior that is not documented;
