@@ -81,8 +81,10 @@ Apply the transversal rules, plus:
    - No dependency on the plugin registry or external files unless the
      tested code itself requires it; if needed, use the repository's
      existing test fixtures and resources.
-5. **Isolation**: tests must pass with only the package installed
-   (`poetry install`, `pytest`). No network access, no absolute paths.
+5. **Isolation**: tests must pass with  the environment installed (`uv sync`) and no
+   extra setup. No network, no absolute paths. New tests must not depend on
+   execution order, on global state mutated by other tests, or on files created by
+   earlier tests.
 6. **Completeness**: the test file must pass as-is. It is OK (and
    expected) to start from the docstrings and `add_input`/`add_output`
    declarations rather than guessing behavior that is not documented;
@@ -96,7 +98,7 @@ Apply the transversal rules, plus:
    used in `docs/` (`autoclass`, `automodule`, `math`, `figure`,
    `bibliography`...). No Markdown.
 2. **Consistency**: reuse the structure of the existing documentation
-   pages of the same package/topic (browse `docs/source/` first) so the
+   pages of the same package/topic (browse `docs/documentation/` first) so the
    new page blends in.
 3. **Scope**: document only the public API of the provided module. No
    new tutorial, no new section, no page you were not asked for.
@@ -116,7 +118,7 @@ Apply the transversal rules, plus:
    If a docstring is missing, wrong, or inconsistent with the code,
    report it in "Findings" instead of editing the source.
 7. **Build check**: the generated .rst must build with
-   `poetry run sphinx-build -b html docs docs/_build/html` without new
+   `uv run sphinx-build -b html docs docs/_build/html` without new
    warnings. Report anything you could not verify.
 
 ## 3. Workflow & test execution (good practices for working in FAST-OAD)
@@ -124,7 +126,9 @@ Apply the transversal rules, plus:
 Apply the transversal rules, plus:
 
 1. **Unit tests**: after generating or modifying unit tests, run them
-   (they are fast) and iterate until they pass. Report the result.
+   (they are fast) and iterate until they pass legitimately and 
+   report the result. If they do not pass after a few attempts, 
+   follow transversal rule 11  and report the failure.
 2. **Integration tests** (`tests/` at repository root): they are long
    (up to 10 minutes). Do NOT run them systematically. Run them only
    if legacy code (existing source code, configuration files, or test
@@ -141,7 +145,9 @@ Before returning your answer, verify and confirm:
 - [ ] I did not modify any source file.
 - [ ] I added no dependency and created only the requested files.
 - [ ] Every numeric value is traceable or tagged `[TO VALIDATE]`.
-- [ ] I ran ruff check and ruff format and corrected the errors
+- [ ] I ran the relevant Ruff checks for modified code and corrected the errors, or stated why they do not apply.
 - [ ] I listed findings and uncertainties for human review.
-- [ ] I ran the unit tests I created; I ran integration tests only if
+- [ ] I ran the unit tests I created or modified; I ran integration tests only if
       legacy code was modified (at the end of my work), or I stated why not.
+   - [ ] I checked the result against the user's original request and verified that
+      each requested outcome is addressed, without adding unrequested work.
