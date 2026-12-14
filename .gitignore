@@ -68,3 +68,6 @@ venv*/
 
 # Local python version for pyenv
 .python-version
+
+# Cache files
+__pycache__
