@@ -147,7 +147,7 @@ class VariableViewer:
         self.dataframe["I/O"] = NA
         self.dataframe.loc[self.dataframe["is_input"] == 1, "I/O"] = INPUT
         self.dataframe.loc[self.dataframe["is_input"] == 0, "I/O"] = OUTPUT
-        self.dataframe.drop(columns=["is_input"], inplace=True)
+        self.dataframe = self.dataframe.drop(columns=["is_input"])
 
     def get_variables(self, column_to_attribute: dict[str, str] | None = None) -> VariableList:
         """
@@ -167,7 +167,7 @@ class VariableViewer:
         dataframe["is_input"] = None
         dataframe.loc[dataframe["I/O"] == INPUT, "is_input"] = True
         dataframe.loc[dataframe["I/O"] == OUTPUT, "is_input"] = False
-        dataframe.drop(columns=["I/O"], inplace=True)
+        dataframe = dataframe.drop(columns=["I/O"])
         return VariableList.from_dataframe(  # Variables
             dataframe[column_to_attribute.keys()].rename(columns=column_to_attribute)
         )

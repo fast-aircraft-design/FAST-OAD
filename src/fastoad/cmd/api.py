@@ -807,7 +807,7 @@ def variable_viewer(
         table["I/O"] = "OUT"
         table.loc[table["is_input"], "I/O"] = "IN"
         del table["is_input"]
-        table.set_index("Name", drop=True, inplace=True)
+        table = table.set_index("Name", drop=True)
 
         handle = display(HTML(table.to_html()))
     return handle
