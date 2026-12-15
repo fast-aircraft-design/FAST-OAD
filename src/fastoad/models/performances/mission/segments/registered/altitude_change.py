@@ -182,7 +182,7 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
                 and target.equivalent_airspeed != self.constant_value_name
             ):
                 distance_to_target = target.equivalent_airspeed - current.equivalent_airspeed
-            elif target.mach and target.mach != self.constant_value_name:
+            elif target.mach is not None and target.mach != self.constant_value_name:
                 distance_to_target = target.mach - current.mach
             elif (
                 target.calibrated_airspeed
