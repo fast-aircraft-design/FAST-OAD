@@ -134,7 +134,7 @@ def test_variable_reader_save():
                     {
                         "Name": "data:geometry:propulsion:engine:count",
                         "Value": 2.0,
-                        "Unit": None,
+                        "Unit": "unitless",
                         "Description": "number of engines",
                         "I/O": "IN",
                     },
