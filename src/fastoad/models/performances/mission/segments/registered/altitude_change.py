@@ -121,11 +121,11 @@ class BaseAltitudeChange(AbstractLiftFromWeightSegment):
         if target.equivalent_airspeed == self.constant_value_name:
             atm.equivalent_airspeed = start.equivalent_airspeed
             start.true_airspeed = atm.true_airspeed
-        elif target.mach == self.constant_value_name:
-            atm.mach = start.mach
-            start.true_airspeed = atm.true_airspeed
         elif target.calibrated_airspeed == self.constant_value_name:
             atm.calibrated_airspeed = start.calibrated_airspeed
+            start.true_airspeed = atm.true_airspeed
+        elif target.mach == self.constant_value_name:
+            atm.mach = start.mach
             start.true_airspeed = atm.true_airspeed
 
         if (
