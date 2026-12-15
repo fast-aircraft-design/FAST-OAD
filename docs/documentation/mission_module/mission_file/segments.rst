@@ -159,7 +159,7 @@ achieved at the specify instant in the mission by setting the start mass input a
 
 A :code:`speed_change` segment simulates an acceleration or deceleration flight part, at constant
 altitude and thrust rate. It ends when the target speed (mach, true_airspeed,
-equivalent_airspeed or calibrated_speed) is reached.
+equivalent_airspeed or calibrated_airspeed) is reached.
 
 **Example:**
 
