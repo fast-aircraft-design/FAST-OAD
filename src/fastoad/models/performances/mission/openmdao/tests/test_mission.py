@@ -187,7 +187,7 @@ def test_mission_component_breguet(cleanup, with_dummy_plugin_2):
         ivc,
     )
     # Useful for debugging
-    # plot_flight(problem.model.component.flight_points, "test_mission_component_breguet.png")  # noqa: E501, ERA001
+    # plot_flight(problem.model.component.flight_points, "test_mission_component_breguet.png")  # noqa: ERA001
     assert_allclose(problem["data:mission:operational:needed_block_fuel"], 6256.0, atol=1.0)
 
     assert_allclose(problem["data:mission:operational:taxi_out:fuel"], 100.0, atol=1.0)

@@ -93,6 +93,9 @@ def test_variable_reader_load():
 
     ref_df = ref_df.reset_index(drop=True)
 
+    # Missing metadata are returned as None by VariableList.to_dataframe()
+    ref_df["Unit"] = ref_df["Unit"].astype(object).where(ref_df["Unit"].notna(), None)
+
     filename = DATA_FOLDER_PATH / "light_data.xml"
 
     # Testing file to df
@@ -134,7 +137,7 @@ def test_variable_reader_save():
                     {
                         "Name": "data:geometry:propulsion:engine:count",
                         "Value": 2.0,
-                        "Unit": None,
+                        "Unit": "unitless",
                         "Description": "number of engines",
                         "I/O": "IN",
                     },

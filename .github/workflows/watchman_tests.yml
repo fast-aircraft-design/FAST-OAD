@@ -20,7 +20,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        python-version: [ "3.14" ]
+        python-version: [ "3.15" ]
         os: [ ubuntu-latest, windows-latest, macos-latest ]
     timeout-minutes: 20
 
@@ -33,18 +33,24 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: ${{ vars.UV_VERSION }}
+
       - name: Install
-        # Development version of OpenMDAO is installed to ensure preview of any problem.
-        # Installing pytest-cov is needed because of pytest.ini
+        # Dependencies are upgraded to their latest allowed versions (instead of the locked
+        # ones) to detect if a new release breaks something.
+        # Development version of OpenMDAO is installed afterwards to ensure preview of any
+        # problem.
         run: |
-          pip install .
-          pip install git+https://github.com/OpenMDAO/OpenMDAO.git
-          pip install pytest pytest-cov nbval
+          uv sync --upgrade --no-default-groups --group test
+          uv pip install git+https://github.com/OpenMDAO/OpenMDAO.git
         shell: bash
 
       - name: List installed packages
         # List packages and versions for postmortem analysis.
-        run: pip list --format=freeze | tee requirements.txt
+        run: uv pip list --format=freeze | tee requirements.txt
         shell: bash
 
       - uses: actions/upload-artifact@v4
@@ -54,7 +60,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          pytest --no-cov src | tee pytest.log
+          uv run --no-sync pytest --no-cov src | tee pytest.log
           awk 'BEGIN{pr=0};/warnings summary/{pr=1};pr==1' pytest.log > warnings.log  # The warning summary is put in a dedicated file.
         shell: bash
 
@@ -64,5 +70,5 @@ jobs:
           path: warnings.log
 
       - name: Notebook tests
-        run: pytest --no-cov --nbval-lax -p no:python src/fastoad/notebooks
+        run: uv run --no-sync pytest --no-cov --nbval-lax -p no:python src/fastoad/notebooks
         shell: bash

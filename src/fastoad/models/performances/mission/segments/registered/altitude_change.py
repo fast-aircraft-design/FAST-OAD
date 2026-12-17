@@ -289,14 +289,15 @@ class RegulatedAltitudeChangeSegment(BaseAltitudeChange, AbstractRegulatedThrust
                     # thrust rate > self.upper_thrust_rate_limit
                     start = FlightPoint.create(flight_points.iloc[i0])
                     # We drop the whole regulated segment and replace it by a manual one
-                    flight_points.drop(flight_points.index, inplace=True)
+                    flight_points = flight_points.drop(
+                        flight_points.index,
+                    )
                 else:
                     start = FlightPoint.create(flight_points.iloc[i0 - 1])
-                    flight_points.drop(
+                    flight_points = flight_points.drop(
                         flight_points.loc[
                             flight_points.thrust_rate > self.upper_thrust_rate_limit
                         ].index,
-                        inplace=True,
                     )
 
                 start.thrust_is_regulated = False
@@ -340,11 +341,10 @@ class RegulatedAltitudeChangeSegment(BaseAltitudeChange, AbstractRegulatedThrust
                     start = FlightPoint.create(flight_points.iloc[i0 - 1])
 
                 start.thrust_is_regulated = False
-                flight_points.drop(
+                flight_points = flight_points.drop(
                     flight_points.loc[
                         flight_points.thrust_rate < self.lower_thrust_rate_limit
                     ].index,
-                    inplace=True,
                 )
 
                 climb_segment = AltitudeChangeSegment(

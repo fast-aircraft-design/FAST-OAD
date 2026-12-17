@@ -181,6 +181,7 @@ class VariableList(list):
 
         Column names are "name" + the keys returned by :meth:`Variable.get_openmdao_keys`.
         Values in Series "value" are floats or lists (numpy arrays are converted).
+        Missing metadata (e.g. "units" or "desc") are stored as None, as OpenMDAO does.
 
         :return: a pandas DataFrame instance with all variables from current list
         """
@@ -201,7 +202,19 @@ class VariableList(list):
                         metadata = variable.metadata[metadata_name]
                     var_dict[metadata_name].append(metadata)
 
-        return pd.DataFrame.from_dict(var_dict)
+        df = pd.DataFrame.from_dict(var_dict)
+
+        # Since pandas 3.0, columns that contain strings use a dedicated string dtype whose
+        # missing value marker is NaN. Since OpenMDAO uses None for missing metadata, we
+        # convert such columns to object dtype to keep None values instead of NaN.
+        # Columns without missing values are left untouched to keep their original dtype.
+        for column_name in df.columns:
+            if isinstance(df[column_name].dtype, pd.StringDtype) and df[column_name].isna().any():
+                df[column_name] = (
+                    df[column_name].astype(object).where(df[column_name].notna(), None)
+                )
+
+        return df
 
     @classmethod
     def from_dict(cls, var_dict: Mapping[str, dict] | Iterable[tuple[str, dict]]) -> VariableList:

@@ -110,7 +110,7 @@ class MissionComp(om.ExplicitComponent, BaseMissionComp):
             field_name: f"{field_name}{' [' + unit + ']' if unit else ''}"
             for field_name, unit in FlightPoint.get_units().items()
         }
-        flight_points.rename(columns=rename_dict, inplace=True)
+        flight_points = flight_points.rename(columns=rename_dict)
         if self.options["out_file"]:
             make_parent_dir(self.options["out_file"])
             flight_points.to_csv(self.options["out_file"])
