@@ -22,6 +22,11 @@ from fastoad.model_base.openmdao.group import BaseCycleGroup
 from fastoad.openmdao.problem import FASTOADProblem
 from fastoad.openmdao.variables import VariableList
 
+# Name of the subsystem that contains the tested component in problems made by
+# run_system() and setup_component().
+# It allows to retrieve the component with getattr(problem.model, COMPONENT_TEST_NAME)
+COMPONENT_TEST_NAME = "component"
+
 
 def run_system(
     component: System, input_vars: om.IndepVarComp | VariableList, **kwargs
@@ -31,6 +36,10 @@ def run_system(
 
     An error is raised if at least one variable has NaN value despite provided values in
     input_vars. The raised error lists the identified variables.
+
+    In the returned problem, the tested component is the subsystem named
+    :const:`COMPONENT_TEST_NAME` of the model, i.e. it is available with
+    ``getattr(problem.model, COMPONENT_TEST_NAME)``.
 
     :param component: OpenMDAO component to be run
     :param input_vars: input data for the component
@@ -46,7 +55,7 @@ def run_system(
         input_vars = input_vars.to_ivc()
 
     model.add_subsystem("inputs", input_vars, promotes=["*"])
-    model.add_subsystem("component", component, promotes=["*"])
+    model.add_subsystem(COMPONENT_TEST_NAME, component, promotes=["*"])
 
     problem.setup()
     problem.final_setup()
@@ -77,7 +86,7 @@ def setup_component(component: System, **kwargs) -> FASTOADProblem:
     """
     problem = FASTOADProblem()
     model = problem.model = BaseCycleGroup(**_get_solver_kwargs(component, kwargs))
-    model.add_subsystem("component", component, promotes=["*"])
+    model.add_subsystem(COMPONENT_TEST_NAME, component, promotes=["*"])
     problem.setup()
 
     return problem

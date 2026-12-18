@@ -22,7 +22,7 @@ from scipy.constants import foot, knot, nautical_mile
 
 from fastoad._utils.arrays import scalarize
 from fastoad.io import DataFile
-from fastoad.testing import run_system, setup_component
+from fastoad.testing import COMPONENT_TEST_NAME, run_system, setup_component
 
 from ..mission import OMMission
 from ..mission_run import AdvancedMissionComp
@@ -113,7 +113,7 @@ def test_mission_component(cleanup, with_dummy_plugin_2):
         ivc,
     )
     # Useful for debugging
-    # plot_flight(problem.model.component.flight_points, "test_mission.png")  # noqa: ERA001
+    # plot_flight(getattr(problem.model, COMPONENT_TEST_NAME).flight_points, "test_mission.png")  # noqa: ERA001
 
     # Note: tested value are obtained by asking 1 meter of accuracy for distance routes
     assert_allclose(problem["data:mission:operational:taxi_out:fuel"], 100.0, atol=1.0)
@@ -187,7 +187,7 @@ def test_mission_component_breguet(cleanup, with_dummy_plugin_2):
         ivc,
     )
     # Useful for debugging
-    # plot_flight(problem.model.component.flight_points, "test_mission_component_breguet.png")  # noqa: ERA001
+    # plot_flight(getattr(problem.model, COMPONENT_TEST_NAME).flight_points, "test_mission_component_breguet.png")  # noqa: E501, ERA001
     assert_allclose(problem["data:mission:operational:needed_block_fuel"], 6256.0, atol=1.0)
 
     assert_allclose(problem["data:mission:operational:taxi_out:fuel"], 100.0, atol=1.0)
@@ -351,9 +351,11 @@ def test_mission_group_with_fuel_adjustment_auto_activates_inner_solvers(
         ivc,
     )
 
-    assert problem.model.component.options["use_inner_solvers"]
-    assert problem.model.component.nonlinear_solver is not None
-    assert not isinstance(problem.model.component.nonlinear_solver, om.NonlinearRunOnce)
+    assert getattr(problem.model, COMPONENT_TEST_NAME).options["use_inner_solvers"]
+    assert getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver is not None
+    assert not isinstance(
+        getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver, om.NonlinearRunOnce
+    )
     assert_allclose(
         problem["data:mission:operational:needed_block_fuel"],
         problem["data:mission:operational:block_fuel"],
@@ -371,8 +373,10 @@ def test_sizing_mission_group_with_fuel_adjustment_does_not_add_local_solver(wit
     )
     problem = setup_component(mission)
 
-    assert not problem.model.component.options["use_inner_solvers"]
-    assert isinstance(problem.model.component.nonlinear_solver, om.NonlinearRunOnce)
+    assert not getattr(problem.model, COMPONENT_TEST_NAME).options["use_inner_solvers"]
+    assert isinstance(
+        getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver, om.NonlinearRunOnce
+    )
 
 
 def test_mission_group_with_fuel_adjustment_overrides_existing_local_solver(with_dummy_plugin_2):
@@ -388,8 +392,10 @@ def test_mission_group_with_fuel_adjustment_overrides_existing_local_solver(with
 
     problem = setup_component(mission)
 
-    assert problem.model.component.options["use_inner_solvers"]
-    assert isinstance(problem.model.component.nonlinear_solver, om.NonlinearBlockGS)
+    assert getattr(problem.model, COMPONENT_TEST_NAME).options["use_inner_solvers"]
+    assert isinstance(
+        getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver, om.NonlinearBlockGS
+    )
 
 
 def test_mission_group_with_fuel_adjustment_never_mode_preserves_run_once_solvers(
@@ -405,8 +411,10 @@ def test_mission_group_with_fuel_adjustment_never_mode_preserves_run_once_solver
     )
     problem = setup_component(mission)
 
-    assert not problem.model.component.options["use_inner_solvers"]
-    assert isinstance(problem.model.component.nonlinear_solver, om.NonlinearRunOnce)
+    assert not getattr(problem.model, COMPONENT_TEST_NAME).options["use_inner_solvers"]
+    assert isinstance(
+        getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver, om.NonlinearRunOnce
+    )
 
 
 def test_sizing_mission_group_with_fuel_adjustment_always_mode_activates_inner_solvers(
@@ -422,8 +430,10 @@ def test_sizing_mission_group_with_fuel_adjustment_always_mode_activates_inner_s
     )
     problem = setup_component(mission)
 
-    assert problem.model.component.options["use_inner_solvers"]
-    assert not isinstance(problem.model.component.nonlinear_solver, om.NonlinearRunOnce)
+    assert getattr(problem.model, COMPONENT_TEST_NAME).options["use_inner_solvers"]
+    assert not isinstance(
+        getattr(problem.model, COMPONENT_TEST_NAME).nonlinear_solver, om.NonlinearRunOnce
+    )
 
 
 def test_mission_group_breguet_with_fuel_adjustment(cleanup, with_dummy_plugin_2):
@@ -538,7 +548,7 @@ def test_mission_group_with_CL_limitation(cleanup, with_dummy_plugin_2):
         variables,
     )
 
-    flight_points = problem.model.component.flight_points
+    flight_points = getattr(problem.model, COMPONENT_TEST_NAME).flight_points
     climb_points = flight_points.loc[flight_points["name"] == "operational:main_route:climb"]
     CL_end_climb = climb_points.CL.iloc[-1]
     altitude_end_climb = climb_points.altitude.iloc[-1]
@@ -570,7 +580,7 @@ def test_mission_group_with_CL_limitation(cleanup, with_dummy_plugin_2):
         variables,
     )
 
-    flight_points = problem.model.component.flight_points
+    flight_points = getattr(problem.model, COMPONENT_TEST_NAME).flight_points
     climb_points = flight_points.loc[
         flight_points["name"] == "operational_optimal:main_route_optimal:climb_optimal"
     ]
