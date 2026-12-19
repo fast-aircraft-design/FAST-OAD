@@ -88,7 +88,12 @@ class RangedRoute(FlightSequence):
 
         climb_segments.reverse()
         for segment in climb_segments:
-            for speed_param in ["true_airspeed", "equivalent_airspeed", "mach"]:
+            for speed_param in [
+                "true_airspeed",
+                "equivalent_airspeed",
+                "calibrated_airspeed",
+                "mach",
+            ]:
                 speed_value = getattr(segment.target, speed_param)
                 if speed_value and speed_value != AbstractFlightSegment.constant_value_name:
                     return speed_param, speed_value
