@@ -15,7 +15,8 @@ which means that all variables that are exchanged between FAST-OAD registered sy
 available for the whole process.
 
 The list of variable names and descriptions for a given problem can be obtained from command line (see
-:ref:`get-variable-list`).
+:ref:`get-variable-list`). For overriding variable values in Python for one or several
+computations, see :ref:`calc-runner`.
 
 .. contents::
    :local:

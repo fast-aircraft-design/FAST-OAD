@@ -631,6 +631,10 @@ You can also run the defined optimization with:
 
     This is equivalent to OpenMDAO's run_driver()
 
+.. note::
+
+    To run the same problem for several input values, see :ref:`calc-runner`.
+
 
 .. _python-usage:
 
@@ -639,6 +643,8 @@ Using FAST-OAD through Python
 *****************************
 The command line interface can generate Jupyter notebooks that show how to
 use the high-level interface of FAST-OAD.
+
+For running the same problem for several input values, see :ref:`calc-runner`.
 
 To do so, type this command **in your terminal**:
 
