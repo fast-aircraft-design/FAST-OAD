@@ -28,8 +28,12 @@ from openmdao.utils.units import convert_units
 
 from fastoad._utils.files import as_path, make_parent_dir
 from fastoad.cmd.calc_runner import CalcRunner
+from fastoad.constants import FlightPhase
 from fastoad.io import DataFile
 from fastoad.io.configuration import FASTOADProblemConfigurator
+from fastoad.models.performances.mission.openmdao.mission_wrapper import (
+    ALL_TARGETS_REACHED_SUFFIX,
+)
 from fastoad.openmdao.variables import Variable, VariableList
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,9 +51,6 @@ DEFAULT_AGGREGATION = "mean_time"
 MIN_TIME_POINTS = 2
 # Three header rows in DOE CSV files: variable name, type (input/output), unit.
 HEADER_ROW_COUNT = 3
-MISSION_CONVERGENCE_SUFFIX = ":all_targets_reached"
-MISSION_CRUISE_SUFFIX = ":cruise"
-MISSION_DIVERSION_KEYWORD = "diversion"
 _UNIT_PATTERN = re.compile(r"\[(.*?)\]")
 
 AggregationFunction = Callable[[np.ndarray, np.ndarray | None], float]
@@ -545,7 +546,7 @@ def _as_scalar(value) -> float:
 def _is_converged(datafile: DataFile) -> bool:
     """Minimal convergence check: all mission ``*:all_targets_reached`` flags must be true."""
     for name in datafile.names():
-        if name.endswith(MISSION_CONVERGENCE_SUFFIX):
+        if name.endswith(ALL_TARGETS_REACHED_SUFFIX):
             value = datafile[name].get_val()
             if not bool(np.all(value)):
                 _LOGGER.info("Mission '%s' did not reach all targets; case skipped.", name)
@@ -652,6 +653,17 @@ def _get_unit_from_column(column_name: str) -> str:
     return match.group(1) if match else ""
 
 
+def _main_route_cruise_mask(names: pd.Series, mission_name: str) -> pd.Series:
+    """Select cruise flight points of the first route that has cruise points."""
+    cruise_suffix = f":{FlightPhase.CRUISE.value}"
+    mission_mask = names.str.startswith(f"{mission_name}:")
+    cruise_mask = mission_mask & names.str.endswith(cruise_suffix)
+    if cruise_mask.any():
+        first_route = names[cruise_mask].iloc[0].removesuffix(cruise_suffix)
+        cruise_mask &= names.str.startswith(f"{first_route}:")
+    return cruise_mask
+
+
 def _compute_mission_output(
     mission_data: pd.DataFrame,
     mission_name: str,
@@ -661,11 +673,7 @@ def _compute_mission_output(
 ) -> tuple[float, str]:
     """Compute one aggregated mission output on the main-route cruise flight points."""
     names = mission_data["name"].astype(str)
-    cruise_mask = (
-        names.str.startswith(f"{mission_name}:")
-        & names.str.endswith(MISSION_CRUISE_SUFFIX)
-        & ~names.str.contains(MISSION_DIVERSION_KEYWORD, case=False)
-    )
+    cruise_mask = _main_route_cruise_mask(names, mission_name)
     cruise_data = mission_data.loc[cruise_mask]
     if cruise_data.empty:
         _LOGGER.warning("No cruise flight points found for mission '%s'.", mission_name)

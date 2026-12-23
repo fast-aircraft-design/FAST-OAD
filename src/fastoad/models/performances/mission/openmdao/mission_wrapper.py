@@ -42,6 +42,7 @@ from ..mission_definition.schema import (
 )
 
 TOFL_FACTOR = 1.15
+ALL_TARGETS_REACHED_SUFFIX = ":all_targets_reached"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ class MissionWrapper(MissionBuilder):
             component.add_output(name, 0.0, units=units, desc=desc)
 
         component.add_output(
-            f"{self.variable_prefix}:{self.mission_name}:all_targets_reached",
+            f"{self.variable_prefix}:{self.mission_name}{ALL_TARGETS_REACHED_SUFFIX}",
             units="unitless",
             desc=f"True (1.0) when all the segments of mission {self.mission_name} have met their "
             "targets",
@@ -191,7 +192,7 @@ class MissionWrapper(MissionBuilder):
         if mission.reserve_ratio:
             outputs[self.get_reserve_variable_name()] = mission.get_reserve_fuel()
 
-        outputs[f"{self.variable_prefix}:{self.mission_name}:all_targets_reached"] = float(
+        outputs[f"{self.variable_prefix}:{self.mission_name}{ALL_TARGETS_REACHED_SUFFIX}"] = float(
             self.mission_completed
         )
 

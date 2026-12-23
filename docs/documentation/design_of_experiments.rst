@@ -469,9 +469,9 @@ flight-point ``name`` column (``sizing_mission:main_route:cruise``); see
 (see :ref:`flight-point`); the matching CSV column is looked up by name (``CL`` matches
 ``CL [-]``, ``sfc`` matches ``sfc [kg/N/s]``).
 
-The value is computed on the **main-route cruise** flight points of that mission
-(``name`` starts with ``<mission_name>:``, ends with ``:cruise``, and does not contain
-``diversion``). The available aggregations are:
+The value is computed on the **main-route cruise** flight points of that mission: the
+cruise points (``name`` ending with ``:cruise``) of the first route of the mission that
+has cruise points. The available aggregations are:
 
 .. list-table::
    :header-rows: 1
