@@ -13,6 +13,7 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import logging
 import shutil
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from fastoad.io import DataFile
 from fastoad.io.configuration import FASTOADProblemConfigurator
 from fastoad.openmdao.variables import Variable, VariableList
 
-from ..doe import AGGREGATIONS
+from ..doe import AGGREGATIONS, _collect_cases
 
 DATA_FOLDER_PATH = Path(__file__).parent / "data"
 RESULTS_FOLDER_PATH = Path(__file__).parent / "results" / Path(__file__).stem
@@ -836,6 +837,43 @@ def test_collect_doe_data_skips_malformed_xml_in_parallel(tmp_path):
 
     assert list(result[("ID", "-", "")]) == [0, 2]
     assert_allclose(result[("f", "output", "")], [10.0, 30.0], rtol=RTOL, atol=ATOL)
+    # Inputs stay aligned with the calc folder number, not with the output row index.
+    assert_allclose(result[("x", "input", "")], [0.0, 2.0], rtol=RTOL, atol=ATOL)
+
+
+def test_collect_doe_data_skips_duplicate_calc_folder_ids(tmp_path, caplog):
+    """Duplicate calc folders mapping to the same ID are skipped to preserve unique IDs."""
+    output_folder = tmp_path / "doe_duplicate_ids"
+    oad.generate_doe(
+        variables=[{"name": "x", "lower": 0.0, "upper": 1.0}],
+        sampling_method="FullFactorial",
+        n_samples=1,
+        output_folder=output_folder,
+    )
+    _write_outputs_xml(
+        output_folder / "calc_0",
+        {"f": (10.0, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
+    )
+    _write_outputs_xml(
+        output_folder / "calc_00",
+        {"f": (99.0, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
+    )
+
+    with caplog.at_level(logging.WARNING):
+        result = oad.collect_doe_data(output_folder=output_folder, outputs=[{"name": "f"}])
+
+    assert list(result[("ID", "-", "")]) == [0]
+    assert result[("f", "output", "")].iloc[0] == pytest.approx(10.0)
+    assert "Skipping duplicate calculation folder for ID 0" in caplog.text
+
+
+def test_collect_cases_rejects_mismatched_ids(monkeypatch):
+    """Parallel collection fails loudly if a worker returns an unexpected case ID."""
+    monkeypatch.setattr("fastoad.cmd.doe._collect_case", lambda task: (task[0] + 1, None))
+    tasks = [(0, Path("calc_0"), None, None, [], [])]
+
+    with pytest.raises(RuntimeError, match="returned IDs that do not match"):
+        _collect_cases(tasks, max_workers=1, use_MPI_if_available=False)
 
 
 def test_collect_doe_data_uses_explicit_xml_names_without_configuration(tmp_path):

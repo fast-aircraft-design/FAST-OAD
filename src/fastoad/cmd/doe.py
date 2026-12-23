@@ -513,7 +513,8 @@ def run_doe(
 
 def _find_calc_folders(output_folder: Path) -> list[tuple[int, Path]]:
     calc_folders = []
-    for path in output_folder.iterdir():
+    seen_ids = set()
+    for path in sorted(output_folder.iterdir()):
         if not path.is_dir() or not path.name.startswith("calc_"):
             continue
         try:
@@ -521,6 +522,15 @@ def _find_calc_folders(output_folder: Path) -> list[tuple[int, Path]]:
         except (IndexError, ValueError):
             _LOGGER.warning("Skipping malformed calculation folder name: '%s'", path.name)
             continue
+        if case_id < 0:
+            _LOGGER.warning("Skipping calculation folder with negative ID: '%s'", path.name)
+            continue
+        if case_id in seen_ids:
+            _LOGGER.warning(
+                "Skipping duplicate calculation folder for ID %d: '%s'", case_id, path.name
+            )
+            continue
+        seen_ids.add(case_id)
         calc_folders.append((case_id, path))
     return sorted(calc_folders, key=lambda item: item[0])
 
@@ -869,11 +879,20 @@ def _collect_cases(
         max_workers = max(1, min(max_workers, max_proc))
 
     if max_workers == 1 or len(tasks) == 1:
-        return [_collect_case(task) for task in tasks]
+        results = [_collect_case(task) for task in tasks]
+    else:
+        pool_cls = _MPIPool if use_MPI else mp.Pool
+        with pool_cls(max_workers) as pool:
+            results = pool.map(_collect_case, tasks)
 
-    pool_cls = _MPIPool if use_MPI else mp.Pool
-    with pool_cls(max_workers) as pool:
-        return pool.map(_collect_case, tasks)
+    expected_ids = [task[0] for task in tasks]
+    returned_ids = [case_id for case_id, _ in results]
+    if sorted(returned_ids) != sorted(expected_ids):
+        raise RuntimeError(
+            "DOE collection returned IDs that do not match the calc folders: "
+            f"expected {sorted(expected_ids)}, got {sorted(returned_ids)}."
+        )
+    return results
 
 
 def _build_result_dataframe(

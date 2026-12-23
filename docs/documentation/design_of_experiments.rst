@@ -469,7 +469,9 @@ Convergence and skipped points
 
 There are no other filters in this version (no outlier filtering, no validity-domain
 checks). A requested variable that is missing in one calculation simply gives a ``NaN``
-cell with a warning, without stopping the collection.
+cell with a warning, without stopping the collection. Skipped cases are omitted, but the
+remaining rows keep their original ``calc_*`` folder number as ``ID``; IDs are never
+renumbered.
 
 ************************************
 Mission outputs (cruise aggregation)
