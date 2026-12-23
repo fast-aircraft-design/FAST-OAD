@@ -17,9 +17,10 @@ import logging
 from os import PathLike
 
 import numpy as np
+import pandas as pd
 from openmdao import api as om
 
-from fastoad._utils.files import make_parent_dir
+from fastoad.io.csv import HEADER_LEVELS, write_csv
 from fastoad.model_base import FlightPoint
 from fastoad.model_base.propulsion import IOMPropulsionWrapper
 from fastoad.module_management.service_registry import RegisterPropulsion
@@ -105,15 +106,16 @@ class MissionComp(om.ExplicitComponent, BaseMissionComp):
         self._postprocess_flight_points(self.flight_points)
 
     def _postprocess_flight_points(self, flight_points):
-        flight_points = flight_points.copy()  # local copy for renaming columns before CSV export
-        rename_dict = {
-            field_name: f"{field_name}{' [' + unit + ']' if unit else ''}"
-            for field_name, unit in FlightPoint.get_units().items()
-        }
-        flight_points = flight_points.rename(columns=rename_dict)
         if self.options["out_file"]:
-            make_parent_dir(self.options["out_file"])
-            flight_points.to_csv(self.options["out_file"])
+            export_data = flight_points.reset_index(drop=True).copy()
+            export_data.insert(0, "ID", range(len(export_data)))
+            units = FlightPoint.get_units()
+            columns = [("ID", "-", "")]
+            columns.extend(
+                (str(column), "output", units.get(column) or "") for column in flight_points.columns
+            )
+            export_data.columns = pd.MultiIndex.from_tuples(columns, names=HEADER_LEVELS)
+            write_csv(export_data, self.options["out_file"])
 
         return flight_points
 

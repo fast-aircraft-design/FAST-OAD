@@ -14,7 +14,15 @@ Package for handling input/output streams
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from .csv import CSV_SEPARATOR, read_csv, write_csv
 from .formatter import IVariableIOFormatter
 from .variable_io import DataFile, VariableIO
 
-__all__ = ["DataFile", "IVariableIOFormatter", "VariableIO"]
+__all__ = [
+    "CSV_SEPARATOR",
+    "DataFile",
+    "IVariableIOFormatter",
+    "VariableIO",
+    "read_csv",
+    "write_csv",
+]

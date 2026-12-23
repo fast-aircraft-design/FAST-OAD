@@ -18,7 +18,7 @@ import pytest
 from numpy.testing import assert_allclose
 from scipy.constants import nautical_mile
 
-from fastoad.io import DataFile
+from fastoad.io import DataFile, read_csv
 from fastoad.model_base.openmdao.group import BaseCycleGroup
 from fastoad.openmdao.problem import FASTOADProblem
 from fastoad.testing import run_system
@@ -37,11 +37,12 @@ def cleanup():
 def test_mission_run(cleanup, with_dummy_plugin_2):
     input_file_path = DATA_FOLDER_PATH / "test_mission_run.xml"
     ivc = DataFile(input_file_path).to_ivc()
+    out_file = RESULTS_FOLDER_PATH / "mission.csv"
 
     problem = run_system(
         MissionComp(
             propulsion_id="test.wrapper.propulsion.dummy_engine",
-            out_file=RESULTS_FOLDER_PATH / "mission.csv",
+            out_file=out_file,
             mission_file_path=DATA_FOLDER_PATH / "test_mission.yml",
             mission_name="operational",
             reference_area_variable="data:geometry:aircraft:reference_area",
@@ -51,6 +52,14 @@ def test_mission_run(cleanup, with_dummy_plugin_2):
     )
     # Useful for debugging
     # plot_flight(problem.model.component.flight_points, "test_mission.png")  # noqa: ERA001
+
+    mission_data = read_csv(out_file)
+    assert list(mission_data.columns.names) == ["name", "type", "unit"]
+    assert mission_data.columns[0] == ("ID", "-", "")
+    assert ("altitude", "output", "m") in mission_data.columns
+    assert ("mach", "output", "-") in mission_data.columns
+    assert ("name", "output", "") in mission_data.columns
+    assert len(mission_data) > 0
 
     # Note: tested value are obtained by asking 1 meter of accuracy for distance routes
 
