@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import multiprocessing as mp
 import re
+import shutil
 from collections.abc import Callable
 from contextlib import contextmanager
 from os import PathLike
@@ -452,6 +453,7 @@ def run_doe(
     max_workers: int | None = None,
     use_MPI_if_available: bool = True,
     overwrite_subfolders: bool = False,
+    overwrite: bool | None = None,
 ) -> list[DataFile | None]:
     """
     Run all samples of a DOE with :class:`fastoad.cmd.calc_runner.CalcRunner`.
@@ -460,6 +462,11 @@ def run_doe(
     ``input_csv``, or an explicit ``doe_csv_path``). Only ``input`` columns are passed to
     the model. Row order defines the case index: row 0 -> ``calc_0``, row 1 -> ``calc_1``...
     so that the output ``ID`` always matches the ``calc_xxx`` folder number.
+
+    If existing ``calc_*`` folders do not match the current batch naming, the run is
+    rejected to avoid mixing results. Set ``overwrite=True`` (or
+    ``design_of_experiments.overwrite: true``) to clear existing calculation folders and
+    the previous ``DOE_output.csv`` before running.
 
     :param configuration_file_path: FAST-OAD configuration file for the calculations
     :param doe_csv_path: CSV with input samples (3-header or simple 1-header)
@@ -470,7 +477,10 @@ def run_doe(
     :param max_workers: number of parallel workers (None: use configuration ``max_workers``
                         or all available processors; -1: all but one)
     :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
-    :param overwrite_subfolders: if False, existing ``calc_*`` folders are skipped
+    :param overwrite_subfolders: if False, existing matching ``calc_*`` folders are skipped
+    :param overwrite: if True, clear existing ``calc_*`` folders and ``DOE_output.csv``
+                      before running. If None, use ``design_of_experiments.overwrite``
+                      (default False).
     :return: list of output DataFile for each case (None for failed cases)
     """
     configuration = _load_configuration_with_doe(configuration_file_path)
@@ -480,6 +490,8 @@ def run_doe(
         optimize = bool(doe_definition.get("optimize", False))
     if max_workers is None:
         max_workers = doe_definition.get("max_workers")
+    if overwrite is None:
+        overwrite = bool(doe_definition.get("overwrite", False))
 
     if doe_csv_path is not None:
         input_csv_path = as_path(doe_csv_path)
@@ -499,6 +511,12 @@ def run_doe(
         _make_variable_list(names, units, row) for row in values.to_dict(orient="records")
     ]
 
+    if output_folder.is_dir():
+        if overwrite:
+            _clear_doe_outputs(output_folder)
+        else:
+            _validate_existing_calc_folders(output_folder, len(input_list))
+
     return CalcRunner(configuration_file_path, optimize=optimize).run_cases(
         input_list,
         output_folder,
@@ -508,12 +526,44 @@ def run_doe(
     )
 
 
+def _clear_doe_outputs(output_folder: Path) -> None:
+    """Remove previous calc folders and collected output before an overwrite run."""
+    for path in output_folder.iterdir():
+        if path.is_dir() and path.name.startswith("calc_"):
+            shutil.rmtree(path)
+    previous_output = output_folder / DOE_OUTPUT_FILE_NAME
+    if previous_output.exists():
+        previous_output.unlink()
+    _LOGGER.info("Cleared previous DOE results in %s.", output_folder)
+
+
+def _validate_existing_calc_folders(output_folder: Path, case_count: int) -> None:
+    """Reject existing calc folders that do not match the current batch naming."""
+    expected_names = {
+        CalcRunner.calculation_folder_name(index, case_count) for index in range(case_count)
+    }
+    existing_names = set()
+    for path in output_folder.iterdir():
+        if not path.is_dir() or not path.name.startswith("calc_"):
+            continue
+        suffix = path.name.split("_", 1)[1]
+        if suffix.isdigit():
+            existing_names.add(path.name)
+
+    unexpected = sorted(existing_names - expected_names)
+    if unexpected:
+        raise ValueError(
+            f"Existing calculation folders in '{output_folder}' do not match this DOE run: "
+            f"{unexpected}. Use overwrite=True to clear them or choose another output folder."
+        )
+
+
 # Output collection helpers ---------------------------------------------------------------------
 
 
 def _find_calc_folders(output_folder: Path) -> list[tuple[int, Path]]:
     calc_folders = []
-    seen_ids = set()
+    seen_ids: dict[int, str] = {}
     for path in sorted(output_folder.iterdir()):
         if not path.is_dir() or not path.name.startswith("calc_"):
             continue
@@ -526,11 +576,11 @@ def _find_calc_folders(output_folder: Path) -> list[tuple[int, Path]]:
             _LOGGER.warning("Skipping calculation folder with negative ID: '%s'", path.name)
             continue
         if case_id in seen_ids:
-            _LOGGER.warning(
-                "Skipping duplicate calculation folder for ID %d: '%s'", case_id, path.name
+            raise ValueError(
+                f"Multiple calculation folders map to ID {case_id} in '{output_folder}': "
+                f"'{seen_ids[case_id]}' and '{path.name}'. Clean the folder or use overwrite=True."
             )
-            continue
-        seen_ids.add(case_id)
+        seen_ids[case_id] = path.name
         calc_folders.append((case_id, path))
     return sorted(calc_folders, key=lambda item: item[0])
 

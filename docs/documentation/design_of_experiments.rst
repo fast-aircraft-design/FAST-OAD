@@ -50,6 +50,9 @@ a given configuration can be listed with :ref:`get-variable-list`.
       # Omit or set null to use all available processors; -1 uses all but one.
       max_workers: null
 
+      # Clear existing calc_* folders and DOE_output.csv before a run.
+      overwrite: false
+
       # Sampling of the input variables (not used if input_csv is provided).
       sampling:
         method: LHS          # LHS | FullFactorial | Random
@@ -134,6 +137,15 @@ Workflow 1: config-driven example
     configuration file (``null`` or omitted means all available processors, ``-1`` means
     all but one). ``max_workers`` and ``use_MPI_if_available`` can also be passed
     explicitly in the API to override the configuration.
+
+.. warning::
+
+    Reusing an output folder for a DOE with a different number of samples changes the
+    zero-padding of ``calc_*`` folder names. ``run_doe`` rejects existing folders that do
+    not match the current batch naming, and ``collect_doe_data`` rejects duplicate
+    calculation IDs, to avoid mixing results from different runs. Set
+    ``design_of_experiments.overwrite: true`` (or pass ``overwrite=True`` to ``run_doe``)
+    to clear previous ``calc_*`` folders and ``DOE_output.csv`` before running.
 
 .. _doe-user-csv:
 

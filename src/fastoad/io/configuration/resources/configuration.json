@@ -269,6 +269,10 @@
             "null"
           ]
         },
+        "overwrite": {
+          "type": "boolean",
+          "default": false
+        },
         "sampling": {
           "type": "object",
           "properties": {

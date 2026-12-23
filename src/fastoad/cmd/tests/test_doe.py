@@ -13,7 +13,6 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import logging
 import shutil
 from pathlib import Path
 
@@ -841,8 +840,8 @@ def test_collect_doe_data_skips_malformed_xml_in_parallel(tmp_path):
     assert_allclose(result[("x", "input", "")], [0.0, 2.0], rtol=RTOL, atol=ATOL)
 
 
-def test_collect_doe_data_skips_duplicate_calc_folder_ids(tmp_path, caplog):
-    """Duplicate calc folders mapping to the same ID are skipped to preserve unique IDs."""
+def test_collect_doe_data_rejects_duplicate_calc_folder_ids(tmp_path):
+    """Duplicate calc folders mapping to the same ID must raise instead of mixing data."""
     output_folder = tmp_path / "doe_duplicate_ids"
     oad.generate_doe(
         variables=[{"name": "x", "lower": 0.0, "upper": 1.0}],
@@ -859,12 +858,45 @@ def test_collect_doe_data_skips_duplicate_calc_folder_ids(tmp_path, caplog):
         {"f": (99.0, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
     )
 
-    with caplog.at_level(logging.WARNING):
-        result = oad.collect_doe_data(output_folder=output_folder, outputs=[{"name": "f"}])
+    with pytest.raises(ValueError, match="Multiple calculation folders map to ID 0"):
+        oad.collect_doe_data(output_folder=output_folder, outputs=[{"name": "f"}])
 
-    assert list(result[("ID", "-", "")]) == [0]
-    assert result[("f", "output", "")].iloc[0] == pytest.approx(10.0)
-    assert "Skipping duplicate calculation folder for ID 0" in caplog.text
+
+def test_run_doe_rejects_incompatible_existing_calc_folders(sellar_doe_config):
+    """A run refuses existing calc folders using another batch naming/padding."""
+    config_path, output_folder = sellar_doe_config
+    oad.generate_doe(config_path, output_folder=output_folder)
+    (output_folder / "calc_00").mkdir()
+
+    with pytest.raises(ValueError, match="do not match this DOE run"):
+        oad.run_doe(config_path, output_folder=output_folder, use_MPI_if_available=False)
+
+
+def test_run_doe_overwrite_clears_previous_calculations(sellar_doe_config, monkeypatch):
+    """overwrite=True removes old calc folders and DOE_output.csv before running."""
+    config_path, output_folder = sellar_doe_config
+    config_dict = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config_dict["design_of_experiments"]["overwrite"] = True
+    config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
+    oad.generate_doe(config_path, output_folder=output_folder)
+
+    stale_calc = output_folder / "calc_00"
+    stale_calc.mkdir()
+    (stale_calc / "old.txt").write_text("stale", encoding="utf-8")
+    (output_folder / "DOE_output.csv").write_text("stale", encoding="utf-8")
+
+    monkeypatch.setattr("fastoad.cmd.doe.CalcRunner.run_cases", lambda self, *args, **kwargs: [])
+
+    oad.run_doe(
+        config_path,
+        output_folder=output_folder,
+        max_workers=1,
+        use_MPI_if_available=False,
+    )
+
+    assert not stale_calc.exists()
+    assert not (output_folder / "DOE_output.csv").exists()
+    assert (output_folder / "DOE_inputs.csv").is_file()
 
 
 def test_collect_cases_rejects_mismatched_ids(monkeypatch):
