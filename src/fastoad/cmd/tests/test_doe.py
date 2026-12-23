@@ -106,12 +106,51 @@ def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: P
     }
 
 
+def _sellar_optimization_config_dict(
+    data_folder: Path, output_folder: Path, config_folder: Path
+) -> dict:
+    """Build a Sellar DOE configuration where each sample runs the SLSQP optimization."""
+    # Sellar optimization settings mirror the repository sellar2.yml example.
+    config_dict = _sellar_config_dict(data_folder, output_folder, config_folder)
+    config_dict["driver"] = "om.ScipyOptimizeDriver(optimizer='SLSQP', tol=1e-8)"
+    config_dict["optimization"] = {
+        "design_variables": [
+            {"name": "x", "lower": 0.0, "upper": 10.0},
+            {"name": "z", "lower": 0.0, "upper": 10.0},
+        ],
+        "constraints": [
+            {"name": "g1", "upper": 0.0},
+            {"name": "g2", "upper": 0.0},
+        ],
+        "objective": [{"name": "f"}],
+    }
+    config_dict["design_of_experiments"]["optimize"] = True
+    config_dict["design_of_experiments"]["outputs"] = [
+        {"name": "f"},
+        {"name": "g1"},
+        {"name": "g2"},
+    ]
+    return config_dict
+
+
 @pytest.fixture
 def sellar_doe_config(tmp_path):
     output_folder = tmp_path / "doe_output"
     config_path = tmp_path / "doe_sellar.yml"
     config_dict = _sellar_config_dict(DATA_FOLDER_PATH, output_folder, config_path.parent)
     config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
+    return config_path, output_folder
+
+
+@pytest.fixture
+def sellar_optimization_doe_config(tmp_path):
+    output_folder = tmp_path / "doe_optimization_output"
+    config_path = tmp_path / "doe_sellar_optimization.yml"
+    config_dict = _sellar_optimization_config_dict(
+        DATA_FOLDER_PATH, output_folder, config_path.parent
+    )
+    # Preserve model component order, as in the repository sellar2.yml example.
+    config_path.write_text(yaml.safe_dump(config_dict, sort_keys=False), encoding="utf-8")
     return config_path, output_folder
 
 
@@ -520,6 +559,39 @@ def test_generate_run_and_collect_sellar_doe(sellar_doe_config):
         rtol=RTOL,
         atol=ATOL,
     )
+
+
+def test_run_doe_with_optimization_runs_driver_for_each_sample(sellar_optimization_doe_config):
+    """With optimize enabled, each DOE sample runs the optimizer and collects optimized values."""
+    config_path, _ = sellar_optimization_doe_config
+    output_folder = RESULTS_FOLDER_PATH / "sellar_optimization"
+    shutil.rmtree(output_folder, ignore_errors=True)
+    RESULTS_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
+
+    csv_path = RESULTS_FOLDER_PATH / "optimization_samples.csv"
+    pd.DataFrame({"x": [8.0, 9.0]}).to_csv(csv_path, index=False)
+
+    results = oad.run_doe(
+        config_path,
+        doe_csv_path=csv_path,
+        output_folder=output_folder,
+        max_workers=1,
+        use_MPI_if_available=False,
+    )
+    assert len(results) == 2
+    assert all(result is not None for result in results)
+
+    outputs = oad.collect_doe_data(config_path, output_folder=output_folder, doe_csv_path=csv_path)
+    # SLSQP (tol=1e-8) converges to the Sellar constrained optimum f ~ 3.1834 from both
+    # starting points, instead of ~98.46 and ~124 for pure evaluations at x=8 and x=9.
+    assert_allclose(
+        outputs[("f", "output", "unitless")],
+        [3.1833939533, 3.1833939533],
+        rtol=1e-4,
+        atol=1e-4,
+    )
+    assert (outputs[("g1", "output", "unitless")] <= 1e-6).all()
+    assert (outputs[("g2", "output", "unitless")] <= 1e-6).all()
 
 
 def test_run_doe_with_one_header_csv_maps_rows_to_calc_folders(sellar_doe_config):

@@ -222,6 +222,8 @@ as option settings:
   sub-command (see :ref:`get-module-list`).
 
 
+.. _optimization-settings:
+
 Optimization settings
 =====================
 This settings are used only when using optimization (see :ref:`run-problem-optim`). They are

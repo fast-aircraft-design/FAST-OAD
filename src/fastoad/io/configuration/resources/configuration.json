@@ -261,6 +261,10 @@
             "null"
           ]
         },
+        "optimize": {
+          "type": "boolean",
+          "default": false
+        },
         "sampling": {
           "type": "object",
           "properties": {

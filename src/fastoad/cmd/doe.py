@@ -438,6 +438,7 @@ def run_doe(
     *,
     doe_csv_path: str | PathLike | None = None,
     output_folder: str | PathLike | None = None,
+    optimize: bool | None = None,
     max_workers: int | None = None,
     use_MPI_if_available: bool = True,
     overwrite_subfolders: bool = False,
@@ -453,6 +454,9 @@ def run_doe(
     :param configuration_file_path: FAST-OAD configuration file for the calculations
     :param doe_csv_path: CSV with input samples (3-header or simple 1-header)
     :param output_folder: destination folder for ``calc_*`` subfolders
+    :param optimize: if True, run the optimization driver of each sample (MDO) instead of
+                     only evaluating the model (MDA). If None, use
+                     ``design_of_experiments.optimize`` from the configuration (default False).
     :param max_workers: number of parallel workers (None: all available, -1: all but one)
     :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
     :param overwrite_subfolders: if False, existing ``calc_*`` folders are skipped
@@ -461,6 +465,8 @@ def run_doe(
     configuration = _load_configuration_with_doe(configuration_file_path)
     doe_definition = configuration.get_doe_definition()
     output_folder = _resolve_output_folder(output_folder, doe_definition)
+    if optimize is None:
+        optimize = bool(doe_definition.get("optimize", False))
 
     if doe_csv_path is not None:
         input_csv_path = as_path(doe_csv_path)
@@ -480,7 +486,7 @@ def run_doe(
         _make_variable_list(names, units, row) for row in values.to_dict(orient="records")
     ]
 
-    return CalcRunner(configuration_file_path).run_cases(
+    return CalcRunner(configuration_file_path, optimize=optimize).run_cases(
         input_list,
         output_folder,
         max_workers=max_workers,
