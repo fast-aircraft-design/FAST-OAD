@@ -760,6 +760,48 @@ def test_collect_doe_data_keeps_row_with_nan_when_mission_csv_missing(tmp_path):
     assert result[("sizing_mission:CL", "output", "-")].isna().all()
 
 
+def test_collect_doe_data_runs_in_parallel(mission_doe_folder):
+    """Collection reads several calc folders in parallel while keeping IDs sorted."""
+    result = oad.collect_doe_data(
+        output_folder=mission_doe_folder,
+        outputs=[{"name": "f"}],
+        max_workers=2,
+        use_MPI_if_available=False,
+    )
+
+    assert list(result[("ID", "-", "")]) == [0, 4]
+    assert_allclose(result[("f", "output", "")], [10.0, 40.0], rtol=RTOL, atol=ATOL)
+
+
+def test_collect_doe_data_skips_malformed_xml_in_parallel(tmp_path):
+    """A malformed XML in one case is skipped without stopping parallel collection."""
+    output_folder = tmp_path / "doe_malformed_xml"
+    oad.generate_doe(
+        variables=[{"name": "x", "lower": 0.0, "upper": 2.0}],
+        sampling_method="FullFactorial",
+        n_samples=3,
+        output_folder=output_folder,
+    )
+    for case_id, value in [(0, 10.0), (2, 30.0)]:
+        _write_outputs_xml(
+            output_folder / f"calc_{case_id}",
+            {"f": (value, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
+        )
+    bad_calc = output_folder / "calc_1"
+    bad_calc.mkdir()
+    (bad_calc / "outputs.xml").write_text("<FASTOAD_model><broken", encoding="utf-8")
+
+    result = oad.collect_doe_data(
+        output_folder=output_folder,
+        outputs=[{"name": "f"}],
+        max_workers=2,
+        use_MPI_if_available=False,
+    )
+
+    assert list(result[("ID", "-", "")]) == [0, 2]
+    assert_allclose(result[("f", "output", "")], [10.0, 30.0], rtol=RTOL, atol=ATOL)
+
+
 def test_collect_doe_data_uses_explicit_xml_names_without_configuration(tmp_path):
     """Without a configuration file, explicit output/input XML names select the output XML."""
     output_folder = tmp_path / "doe_explicit_xml"

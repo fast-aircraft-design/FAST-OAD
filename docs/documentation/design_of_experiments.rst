@@ -122,6 +122,14 @@ Workflow 1: config-driven example
     ``calc_3`` corresponds to ``ID = 3``. This makes it easy to find the calculation
     folder of any collected point.
 
+.. note::
+
+    ``collect_doe_data`` processes ``calc_*`` folders in parallel with multiprocessing,
+    or with MPI when it is available. By default all available processors are used;
+    ``max_workers`` and ``use_MPI_if_available`` can be passed explicitly (for example
+    ``max_workers=4`` or ``max_workers=-1`` to use all processors except one, and
+    ``use_MPI_if_available=False`` to force multiprocessing).
+
 .. _doe-user-csv:
 
 ********************************************

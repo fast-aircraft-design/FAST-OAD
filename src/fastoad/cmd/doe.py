@@ -16,8 +16,10 @@
 from __future__ import annotations
 
 import logging
+import multiprocessing as mp
 import re
 from collections.abc import Callable
+from contextlib import contextmanager
 from os import PathLike
 from pathlib import Path
 
@@ -35,6 +37,15 @@ from fastoad.models.performances.mission.openmdao.mission_wrapper import (
     ALL_TARGETS_REACHED_SUFFIX,
 )
 from fastoad.openmdao.variables import Variable, VariableList
+
+# Import MPI4Py at the module level to avoid repeated imports
+try:
+    from mpi4py import MPI
+    from mpi4py.futures import MPIPoolExecutor
+except ImportError:
+    HAVE_MPI = False
+else:
+    HAVE_MPI = True
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -805,6 +816,63 @@ def _has_finite_output(case_outputs: dict[str, tuple[float, str]]) -> bool:
     return any(np.isfinite(value) for value, _ in case_outputs.values())
 
 
+def _collect_case(
+    task: tuple[int, Path, str | None, str | None, list[dict], list[dict]],
+) -> tuple[int, dict[str, tuple[float, str]] | None]:
+    """Collect outputs of one calc folder; return (case_id, outputs) or (case_id, None)."""
+    case_id, calc_folder, output_file_name, input_file_name, outputs, mission_outputs = task
+    try:
+        datafile = _load_converged_datafile(calc_folder, output_file_name, input_file_name)
+        if datafile is None:
+            return case_id, None
+
+        case_outputs = _collect_case_outputs(datafile, calc_folder, outputs, mission_outputs)
+        if case_outputs and not _has_finite_output(case_outputs):
+            _LOGGER.info("Skipping %s: all requested outputs are NaN/inf.", calc_folder.name)
+            return case_id, None
+        return case_id, case_outputs
+    except Exception as exc:  # noqa: BLE001 One failed case must not stop the collection.
+        _LOGGER.warning("Skipping %s: collection failed: %s", calc_folder.name, exc)
+        return case_id, None
+
+
+def _collect_cases(
+    tasks: list[tuple[int, Path, str | None, str | None, list[dict], list[dict]]],
+    max_workers: int | None,
+    *,
+    use_MPI_if_available: bool,
+) -> list[tuple[int, dict[str, tuple[float, str]] | None]]:
+    """Collect all cases, using multiprocessing or MPI when several cases are provided."""
+    if not tasks:
+        return []
+
+    use_MPI = use_MPI_if_available and HAVE_MPI
+    if use_MPI_if_available and not HAVE_MPI:
+        _LOGGER.warning("No MPI environment found. Using multiprocessing instead.")
+
+    # One worker is consumed by the MPIPoolExecutor
+    max_proc = (MPI.COMM_WORLD.Get_size() - 1) if use_MPI else mp.cpu_count()
+
+    if max_workers == -1:
+        max_workers = max_proc - 1
+    elif max_workers is not None:
+        if max_workers > max_proc:
+            _LOGGER.warning(
+                'Asked for "%d" workers, but only "%d" available. Setting "max_workers" to "%d".',
+                max_workers,
+                max_proc,
+                max_proc,
+            )
+        max_workers = max(1, min(max_workers, max_proc))
+
+    if max_workers == 1 or len(tasks) == 1:
+        return [_collect_case(task) for task in tasks]
+
+    pool_cls = _MPIPool if use_MPI else mp.Pool
+    with pool_cls(max_workers) as pool:
+        return pool.map(_collect_case, tasks)
+
+
 def _build_result_dataframe(
     records: list[dict],
     input_names: list[str],
@@ -833,13 +901,15 @@ def _build_result_dataframe(
     return _build_doe_dataframe(final_records, columns)
 
 
-def collect_doe_data(
+def collect_doe_data(  # noqa: PLR0913
     configuration_file_path: str | PathLike | None = None,
     *,
     output_folder: str | PathLike | None = None,
     doe_csv_path: str | PathLike | None = None,
     outputs: list[dict] | None = None,
     mission_outputs: list[dict] | None = None,
+    max_workers: int | None = None,
+    use_MPI_if_available: bool = True,
     output_file_name: str | None = None,
     input_file_name: str | None = None,
     output_csv_name: str = DOE_OUTPUT_FILE_NAME,
@@ -851,6 +921,10 @@ def collect_doe_data(
     ``input_csv``, or an explicit ``doe_csv_path``). Requested variables are collected from
     the output XML and, for mission outputs, aggregated on the cruise flight points of the
     mission flight-point CSV.
+
+    Calc folders are processed in parallel with multiprocessing, or with MPI when it is
+    available and ``use_MPI_if_available`` is True. ``max_workers`` controls the number of
+    workers (None: all available, -1: all but one).
 
     When a configuration file is provided, the output and input XML names are read from it.
     When collecting without a configuration file, ``output_file_name`` and
@@ -871,6 +945,8 @@ def collect_doe_data(
     :param outputs: list of dicts with ``name`` and optional ``units`` (from output XML)
     :param mission_outputs: list of dicts with ``name`` (``<mission>:<field>``), optional
                             ``units`` and ``aggregation``
+    :param max_workers: number of parallel workers (None: all available, -1: all but one)
+    :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
     :param output_file_name: output XML file name in each calc folder, for config-less
                              collection (read from the configuration when provided)
     :param input_file_name: input XML file name in each calc folder, for config-less
@@ -916,23 +992,22 @@ def collect_doe_data(
         str(item["name"]): str(item.get("units") or "") for item in [*outputs, *mission_outputs]
     }
 
+    tasks = [
+        (case_id, calc_folder, output_file_name, input_file_name, outputs, mission_outputs)
+        for case_id, calc_folder in _find_calc_folders(output_folder)
+    ]
+    results = _collect_cases(tasks, max_workers, use_MPI_if_available=use_MPI_if_available)
+
     records = []
     skipped_cases = 0
-    for case_id, calc_folder in _find_calc_folders(output_folder):
-        datafile = _load_converged_datafile(calc_folder, output_file_name, input_file_name)
-        if datafile is None:
+    for case_id, case_outputs in sorted(results, key=lambda item: item[0]):
+        if case_outputs is None:
             skipped_cases += 1
             continue
 
-        case_outputs = _collect_case_outputs(datafile, calc_folder, outputs, mission_outputs)
         for name, (_, unit) in case_outputs.items():
             if not output_units.get(name) and unit:
                 output_units[name] = unit
-
-        if case_outputs and not _has_finite_output(case_outputs):
-            _LOGGER.info("Skipping %s: all requested outputs are NaN/inf.", calc_folder.name)
-            skipped_cases += 1
-            continue
 
         records.append(
             {
@@ -954,3 +1029,13 @@ def collect_doe_data(
         skipped_cases,
     )
     return result
+
+
+@contextmanager
+def _MPIPool(*args, **kwargs):
+    """Assumes availability of MPI environment."""
+    pool = MPIPoolExecutor(*args, main=False, **kwargs)
+    try:
+        yield pool
+    finally:
+        pool.shutdown()

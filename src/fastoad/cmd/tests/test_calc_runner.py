@@ -198,6 +198,31 @@ def test_safe_run_catches_and_logs_fastoad_errors(caplog):
     assert error_message in caplog.text
 
 
+def test_run_cases_continue_after_malformed_input_xml(tmp_path, caplog):
+    """Malformed input XML is caught per case, so the batch finishes with None results."""
+    malformed_input = tmp_path / "malformed_inputs.xml"
+    malformed_input.write_text("<FASTOAD_model><broken", encoding="utf-8")
+    run_case = CalcRunner(
+        configuration_file_path=DATA_FOLDER_PATH / "sellar2.yml",
+        input_file_path=malformed_input,
+    )
+    input_vars = [
+        VariableList([Variable("x", val=0.0)]),
+        VariableList([Variable("x", val=10.0)]),
+    ]
+
+    with caplog.at_level(logging.WARNING):
+        results = run_case.run_cases(
+            input_vars,
+            tmp_path / "malformed_xml_cases",
+            max_workers=2,
+            use_MPI_if_available=False,
+        )
+
+    assert results == [None, None]
+    assert "Completed with 2 failures out of 2 cases" in caplog.text
+
+
 def test_run_cases_continue_after_individual_failure(cleanup, caplog):
     """Test that run_cases completes even when individual cases fail due to FAST-OAD errors.
 
