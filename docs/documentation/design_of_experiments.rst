@@ -14,7 +14,7 @@ The DOE workflow has three independent steps:
 Each step reads or writes simple CSV files, so it can be run separately. No plots or
 surrogate models are included in this first version.
 
-.. tip::
+.. note::
 
     You do **not** have to use the DOE sampling. You can provide your own CSV of input
     samples and feed it directly to ``oad.run_doe`` (or set ``input_csv`` in the
@@ -319,6 +319,16 @@ The value is computed on the **main-route cruise** flight points of that mission
      - minimum on the cruise flight points
    * - ``max``
      - maximum on the cruise flight points
+
+The time-weighted mean uses the trapezoidal rule:
+
+.. math::
+
+    \bar{x}_t = \frac{\sum_{i=0}^{n-2} \frac{x_i + x_{i+1}}{2}(t_{i+1} - t_i)}
+                      {t_{n-1} - t_0}
+
+where :math:`x_i` is the flight-point value (in the unit requested by ``units``) and
+:math:`t_i` is its time in seconds (column ``time [s]``).
 
 The source unit is read from the mission CSV column name (e.g. ``sfc [kg/N/s]``). If
 ``units`` is given, the value is converted with OpenMDAO unit conversion (e.g. to

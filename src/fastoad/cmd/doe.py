@@ -41,9 +41,13 @@ DEFAULT_INPUT_FILE_NAME = "inputs.xml"
 CSV_SEPARATOR = ";"
 SUPPORTED_SAMPLING_METHODS = ("LHS", "FullFactorial", "Random")
 DEFAULT_SAMPLING_METHOD = "LHS"
+# Default seed kept from the previous DOE prototype (temp/fast_doe.py, random_state=12).
 DEFAULT_SEED = 12
+# Default aggregation chosen for the first version (time-weighted mean).
 DEFAULT_AGGREGATION = "mean_time"
+# Trapezoidal time integration needs at least two flight points.
 MIN_TIME_POINTS = 2
+# Three header rows in DOE CSV files: variable name, type (input/output), unit.
 HEADER_ROW_COUNT = 3
 MISSION_CONVERGENCE_SUFFIX = ":all_targets_reached"
 MISSION_CRUISE_SUFFIX = ":cruise"
