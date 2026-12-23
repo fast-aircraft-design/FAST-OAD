@@ -41,8 +41,8 @@ DEFAULT_INPUT_FILE_NAME = "inputs.xml"
 CSV_SEPARATOR = ";"
 SUPPORTED_SAMPLING_METHODS = ("LHS", "FullFactorial", "Random")
 DEFAULT_SAMPLING_METHOD = "LHS"
-# Default seed kept from the previous DOE prototype (temp/fast_doe.py, random_state=12).
-DEFAULT_SEED = 12
+# Default seed chosen for reproducible DOE sampling.
+DEFAULT_SEED = 42
 # Default aggregation chosen for the first version (time-weighted mean).
 DEFAULT_AGGREGATION = "mean_time"
 # Trapezoidal time integration needs at least two flight points.

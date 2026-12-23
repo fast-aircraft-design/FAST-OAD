@@ -85,7 +85,7 @@ def _write_mission_csv(calc_folder: Path, rows: list[dict]) -> Path:
 def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: Path) -> dict:
     """Build a Sellar DOE configuration using only paths relative to the config file."""
     # Sellar inputs and x bounds (0-10) come from the repository Sellar example (sellar2.yml).
-    # [TO VALIDATE] Sample count (3) and seed (42) are chosen to keep the test fast.
+    # [TO VALIDATE] Sample count (3) is chosen to keep the test fast; seed 42 is the DOE default.
     relative_data = Path(os.path.relpath(data_folder, config_folder)).as_posix()
     relative_output = Path(os.path.relpath(output_folder, config_folder)).as_posix()
     return {
@@ -234,7 +234,7 @@ def test_max_aggregation_returns_largest_sample_value():
     assert AGGREGATIONS["max"](values, None) == pytest.approx(0.7)
 
 
-def _write_lhs_file(output_folder: Path, seed: int = 12):
+def _write_lhs_file(output_folder: Path, seed: int = 42):
     """Generate an LHS DOE CSV with two variables for sampling tests."""
     return oad.generate_doe(
         variables=[
@@ -278,15 +278,34 @@ def test_generate_doe_lhs_samples_stay_within_bounds(tmp_path):
 
 def test_generate_doe_lhs_is_reproducible_with_seed(tmp_path):
     """Same seed gives identical LHS samples (reproducibility property)."""
-    first = _write_lhs_file(tmp_path / "doe", seed=12)
-    second = _write_lhs_file(tmp_path / "doe", seed=12)
+    first = _write_lhs_file(tmp_path / "doe", seed=42)
+    second = _write_lhs_file(tmp_path / "doe", seed=42)
     pd.testing.assert_frame_equal(first, second, rtol=RTOL, atol=ATOL)
+
+
+def test_generate_doe_uses_default_seed_42(tmp_path):
+    """When no seed is given, LHS sampling uses the documented default seed 42."""
+    variables = [{"name": "x", "lower": 0.0, "upper": 1.0}]
+    default = oad.generate_doe(
+        variables=variables,
+        sampling_method="LHS",
+        n_samples=3,
+        output_folder=tmp_path / "default",
+    )
+    explicit = oad.generate_doe(
+        variables=variables,
+        sampling_method="LHS",
+        n_samples=3,
+        seed=42,
+        output_folder=tmp_path / "explicit",
+    )
+    pd.testing.assert_frame_equal(default, explicit, rtol=RTOL, atol=ATOL)
 
 
 def test_generate_doe_lhs_changes_when_seed_changes(tmp_path):
     """Changing the seed changes the LHS draw (non-degenerate random sampling property)."""
-    first = _write_lhs_file(tmp_path / "doe", seed=12)
-    other = _write_lhs_file(tmp_path / "doe", seed=13)
+    first = _write_lhs_file(tmp_path / "doe", seed=42)
+    other = _write_lhs_file(tmp_path / "doe", seed=43)
     assert not np.allclose(
         other[("alpha", "input", "deg")],
         first[("alpha", "input", "deg")],
@@ -328,14 +347,14 @@ def test_generate_doe_random_is_reproducible_with_seed(tmp_path):
         variables=variables,
         sampling_method="Random",
         n_samples=4,
-        seed=7,
+        seed=42,
         output_folder=tmp_path / "random",
     )
     second = oad.generate_doe(
         variables=variables,
         sampling_method="Random",
         n_samples=4,
-        seed=7,
+        seed=42,
         output_folder=tmp_path / "random",
     )
     pd.testing.assert_frame_equal(first, second, rtol=RTOL, atol=ATOL)
@@ -347,7 +366,7 @@ def test_generate_doe_random_samples_stay_within_bounds(tmp_path):
         variables=[{"name": "x", "lower": 0.0, "upper": 1.0}],
         sampling_method="Random",
         n_samples=4,
-        seed=7,
+        seed=42,
         output_folder=tmp_path / "random",
     )
     assert samples[("x", "input", "")].between(0.0, 1.0).all()

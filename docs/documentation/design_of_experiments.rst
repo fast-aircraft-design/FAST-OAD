@@ -43,7 +43,7 @@ The DOE is configured in the same YAML configuration file as your FAST-OAD proce
       sampling:
         method: LHS          # LHS | FullFactorial | Random
         n_samples: 20        # For FullFactorial: number of levels per variable
-        seed: 12             # random seed for reproducibility
+        seed: 42             # random seed for reproducibility (default: 42)
 
       # Input variables to vary (absolute bounds).
       # If `units` is given, bounds and samples are in that unit; otherwise they are
@@ -202,7 +202,7 @@ section (the configuration file is still needed to run the FAST-OAD model):
         ],
         sampling_method="LHS",
         n_samples=20,
-        seed=12,
+        seed=42,
         output_folder="./DOE",
     )
 

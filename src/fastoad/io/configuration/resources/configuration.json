@@ -273,7 +273,8 @@
               "minimum": 1
             },
             "seed": {
-              "type": "integer"
+              "type": "integer",
+              "default": 42
             }
           }
         },
