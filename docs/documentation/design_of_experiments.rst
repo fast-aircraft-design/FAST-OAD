@@ -46,6 +46,10 @@ a given configuration can be listed with :ref:`get-variable-list`.
       # See "DOE of optimization" below.
       optimize: false
 
+      # Number of workers shared by run_doe (calculations) and collect_doe_data (collection).
+      # Omit or set null to use all available processors; -1 uses all but one.
+      max_workers: null
+
       # Sampling of the input variables (not used if input_csv is provided).
       sampling:
         method: LHS          # LHS | FullFactorial | Random
@@ -125,10 +129,11 @@ Workflow 1: config-driven example
 .. note::
 
     ``collect_doe_data`` processes ``calc_*`` folders in parallel with multiprocessing,
-    or with MPI when it is available. By default all available processors are used;
-    ``max_workers`` and ``use_MPI_if_available`` can be passed explicitly (for example
-    ``max_workers=4`` or ``max_workers=-1`` to use all processors except one, and
-    ``use_MPI_if_available=False`` to force multiprocessing).
+    or with MPI when it is available. The number of workers is shared by ``run_doe`` and
+    ``collect_doe_data`` through ``design_of_experiments.max_workers`` in the
+    configuration file (``null`` or omitted means all available processors, ``-1`` means
+    all but one). ``max_workers`` and ``use_MPI_if_available`` can also be passed
+    explicitly in the API to override the configuration.
 
 .. _doe-user-csv:
 

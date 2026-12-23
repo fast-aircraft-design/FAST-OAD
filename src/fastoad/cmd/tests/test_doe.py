@@ -760,6 +760,42 @@ def test_collect_doe_data_keeps_row_with_nan_when_mission_csv_missing(tmp_path):
     assert result[("sizing_mission:CL", "output", "-")].isna().all()
 
 
+def test_doe_max_workers_from_config_is_shared_and_overridable(sellar_doe_config, monkeypatch):
+    """design_of_experiments.max_workers is shared by run and collect, and API can override it."""
+    config_path, output_folder = sellar_doe_config
+    config_dict = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config_dict["design_of_experiments"]["max_workers"] = 3
+    config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
+    oad.generate_doe(config_path, output_folder=output_folder)
+
+    recorded = {}
+
+    def fake_run_cases(self, input_list, destination_folder, *, max_workers=None, **kwargs):
+        recorded["run"] = max_workers
+        return []
+
+    monkeypatch.setattr("fastoad.cmd.doe.CalcRunner.run_cases", fake_run_cases)
+
+    def fake_collect_cases(tasks, max_workers, *, use_MPI_if_available):
+        recorded["collect"] = max_workers
+        return []
+
+    monkeypatch.setattr("fastoad.cmd.doe._collect_cases", fake_collect_cases)
+
+    oad.run_doe(config_path, output_folder=output_folder, use_MPI_if_available=False)
+    oad.collect_doe_data(config_path, output_folder=output_folder)
+    assert recorded == {"run": 3, "collect": 3}
+
+    oad.run_doe(
+        config_path,
+        output_folder=output_folder,
+        max_workers=1,
+        use_MPI_if_available=False,
+    )
+    oad.collect_doe_data(config_path, output_folder=output_folder, max_workers=1)
+    assert recorded == {"run": 1, "collect": 1}
+
+
 def test_collect_doe_data_runs_in_parallel(mission_doe_folder):
     """Collection reads several calc folders in parallel while keeping IDs sorted."""
     result = oad.collect_doe_data(

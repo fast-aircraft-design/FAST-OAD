@@ -263,6 +263,12 @@
           "type": "boolean",
           "default": false
         },
+        "max_workers": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "sampling": {
           "type": "object",
           "properties": {

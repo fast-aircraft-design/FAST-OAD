@@ -467,7 +467,8 @@ def run_doe(
     :param optimize: if True, run the optimization driver of each sample (MDO) instead of
                      only evaluating the model (MDA). If None, use
                      ``design_of_experiments.optimize`` from the configuration (default False).
-    :param max_workers: number of parallel workers (None: all available, -1: all but one)
+    :param max_workers: number of parallel workers (None: use configuration ``max_workers``
+                        or all available processors; -1: all but one)
     :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
     :param overwrite_subfolders: if False, existing ``calc_*`` folders are skipped
     :return: list of output DataFile for each case (None for failed cases)
@@ -477,6 +478,8 @@ def run_doe(
     output_folder = _resolve_output_folder(output_folder, doe_definition)
     if optimize is None:
         optimize = bool(doe_definition.get("optimize", False))
+    if max_workers is None:
+        max_workers = doe_definition.get("max_workers")
 
     if doe_csv_path is not None:
         input_csv_path = as_path(doe_csv_path)
@@ -924,7 +927,8 @@ def collect_doe_data(  # noqa: PLR0913
 
     Calc folders are processed in parallel with multiprocessing, or with MPI when it is
     available and ``use_MPI_if_available`` is True. ``max_workers`` controls the number of
-    workers (None: all available, -1: all but one).
+    workers (None: use configuration ``max_workers`` or all available processors; -1: all
+    but one).
 
     When a configuration file is provided, the output and input XML names are read from it.
     When collecting without a configuration file, ``output_file_name`` and
@@ -945,7 +949,8 @@ def collect_doe_data(  # noqa: PLR0913
     :param outputs: list of dicts with ``name`` and optional ``units`` (from output XML)
     :param mission_outputs: list of dicts with ``name`` (``<mission>:<field>``), optional
                             ``units`` and ``aggregation``
-    :param max_workers: number of parallel workers (None: all available, -1: all but one)
+    :param max_workers: number of parallel workers (None: use configuration ``max_workers``
+                        or all available processors; -1: all but one)
     :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
     :param output_file_name: output XML file name in each calc folder, for config-less
                              collection (read from the configuration when provided)
@@ -964,6 +969,9 @@ def collect_doe_data(  # noqa: PLR0913
     if configuration is not None:
         output_file_name = Path(configuration.output_file_path).name
         input_file_name = Path(configuration.input_file_path).name
+
+    if max_workers is None:
+        max_workers = doe_definition.get("max_workers")
 
     if outputs is None:
         outputs = doe_definition.get("outputs") or []
