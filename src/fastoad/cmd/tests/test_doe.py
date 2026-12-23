@@ -38,9 +38,6 @@ RESULTS_FOLDER_PATH = Path(__file__).parent / "results" / Path(__file__).stem
 RTOL = 1e-12
 ATOL = 1e-12
 
-# [TO VALIDATE] Numeric fixture values in this test file are synthetic values chosen so
-# that the expected results can be verified analytically from the formulas in docstrings.
-
 
 @pytest.fixture(scope="module", autouse=True)
 def cleanup():
@@ -85,7 +82,6 @@ def _write_mission_csv(calc_folder: Path, rows: list[dict]) -> Path:
 def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: Path) -> dict:
     """Build a Sellar DOE configuration using only paths relative to the config file."""
     # Sellar inputs and x bounds (0-10) come from the repository Sellar example (sellar2.yml).
-    # [TO VALIDATE] Sample count (3) is chosen to keep the test fast; seed 42 is the DOE default.
     relative_data = Path(os.path.relpath(data_folder, config_folder)).as_posix()
     relative_output = Path(os.path.relpath(output_folder, config_folder)).as_posix()
     return {
@@ -121,7 +117,7 @@ def sellar_doe_config(tmp_path):
 
 @pytest.fixture
 def mission_doe_folder(tmp_path):
-    # [TO VALIDATE] Synthetic mission values chosen so that the expected cruise
+    # Synthetic mission values chosen so that the expected cruise
     # aggregations (trapezoidal mean, max, unit conversion) are analytically verifiable.
     output_folder = tmp_path / "doe_mission"
     oad.generate_doe(
