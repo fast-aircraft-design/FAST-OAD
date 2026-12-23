@@ -20,7 +20,6 @@ import multiprocessing as mp
 import re
 import shutil
 from collections.abc import Callable
-from contextlib import contextmanager
 from os import PathLike
 from pathlib import Path
 
@@ -30,7 +29,9 @@ import pydoe
 from openmdao.utils.units import convert_units
 
 from fastoad._utils.files import as_path, make_parent_dir
-from fastoad.cmd.calc_runner import CalcRunner
+from fastoad.cmd import calc_runner
+from fastoad.cmd.calc_runner import HAVE_MPI, CalcRunner, _MPIPool
+from fastoad.cmd.exceptions import FastPathExistsError
 from fastoad.constants import FlightPhase
 from fastoad.io import DataFile
 from fastoad.io.configuration import FASTOADProblemConfigurator
@@ -38,15 +39,6 @@ from fastoad.models.performances.mission.openmdao.mission_wrapper import (
     ALL_TARGETS_REACHED_SUFFIX,
 )
 from fastoad.openmdao.variables import Variable, VariableList
-
-# Import MPI4Py at the module level to avoid repeated imports
-try:
-    from mpi4py import MPI
-    from mpi4py.futures import MPIPoolExecutor
-except ImportError:
-    HAVE_MPI = False
-else:
-    HAVE_MPI = True
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -453,7 +445,7 @@ def run_doe(
     max_workers: int | None = None,
     use_MPI_if_available: bool = True,
     overwrite_subfolders: bool = False,
-    overwrite: bool | None = None,
+    overwrite: bool = False,
 ) -> list[DataFile | None]:
     """
     Run all samples of a DOE with :class:`fastoad.cmd.calc_runner.CalcRunner`.
@@ -464,9 +456,8 @@ def run_doe(
     so that the output ``ID`` always matches the ``calc_xxx`` folder number.
 
     If existing ``calc_*`` folders do not match the current batch naming, the run is
-    rejected to avoid mixing results. Set ``overwrite=True`` (or
-    ``design_of_experiments.overwrite: true``) to clear existing calculation folders and
-    the previous ``DOE_output.csv`` before running.
+    rejected to avoid mixing results. Set ``overwrite=True`` to clear existing calculation
+    folders and the previous ``DOE_output.csv`` before running.
 
     :param configuration_file_path: FAST-OAD configuration file for the calculations
     :param doe_csv_path: CSV with input samples (3-header or simple 1-header)
@@ -479,9 +470,10 @@ def run_doe(
     :param use_MPI_if_available: run with MPI if available, otherwise multiprocessing
     :param overwrite_subfolders: if False, existing matching ``calc_*`` folders are skipped
     :param overwrite: if True, clear existing ``calc_*`` folders and ``DOE_output.csv``
-                      before running. If None, use ``design_of_experiments.overwrite``
-                      (default False).
+                      before running
     :return: list of output DataFile for each case (None for failed cases)
+    :raise FastPathExistsError: if overwrite is False and existing calc folders do not
+                                match the current batch
     """
     configuration = _load_configuration_with_doe(configuration_file_path)
     doe_definition = configuration.get_doe_definition()
@@ -490,8 +482,6 @@ def run_doe(
         optimize = bool(doe_definition.get("optimize", False))
     if max_workers is None:
         max_workers = doe_definition.get("max_workers")
-    if overwrite is None:
-        overwrite = bool(doe_definition.get("overwrite", False))
 
     if doe_csv_path is not None:
         input_csv_path = as_path(doe_csv_path)
@@ -552,9 +542,10 @@ def _validate_existing_calc_folders(output_folder: Path, case_count: int) -> Non
 
     unexpected = sorted(existing_names - expected_names)
     if unexpected:
-        raise ValueError(
+        raise FastPathExistsError(
             f"Existing calculation folders in '{output_folder}' do not match this DOE run: "
-            f"{unexpected}. Use overwrite=True to clear them or choose another output folder."
+            f"{unexpected}. Use overwrite=True to bypass.",
+            output_folder,
         )
 
 
@@ -914,7 +905,7 @@ def _collect_cases(
         _LOGGER.warning("No MPI environment found. Using multiprocessing instead.")
 
     # One worker is consumed by the MPIPoolExecutor
-    max_proc = (MPI.COMM_WORLD.Get_size() - 1) if use_MPI else mp.cpu_count()
+    max_proc = (calc_runner.MPI.COMM_WORLD.Get_size() - 1) if use_MPI else mp.cpu_count()
 
     if max_workers == -1:
         max_workers = max_proc - 1
@@ -1106,13 +1097,3 @@ def collect_doe_data(  # noqa: PLR0913
         skipped_cases,
     )
     return result
-
-
-@contextmanager
-def _MPIPool(*args, **kwargs):
-    """Assumes availability of MPI environment."""
-    pool = MPIPoolExecutor(*args, main=False, **kwargs)
-    try:
-        yield pool
-    finally:
-        pool.shutdown()

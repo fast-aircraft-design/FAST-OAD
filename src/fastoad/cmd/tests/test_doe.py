@@ -23,6 +23,7 @@ import yaml
 from numpy.testing import assert_allclose
 
 import fastoad.api as oad
+from fastoad.cmd.exceptions import FastPathExistsError
 from fastoad.io import DataFile
 from fastoad.io.configuration import FASTOADProblemConfigurator
 from fastoad.openmdao.variables import Variable, VariableList
@@ -868,16 +869,13 @@ def test_run_doe_rejects_incompatible_existing_calc_folders(sellar_doe_config):
     oad.generate_doe(config_path, output_folder=output_folder)
     (output_folder / "calc_00").mkdir()
 
-    with pytest.raises(ValueError, match="do not match this DOE run"):
+    with pytest.raises(FastPathExistsError, match="do not match this DOE run"):
         oad.run_doe(config_path, output_folder=output_folder, use_MPI_if_available=False)
 
 
 def test_run_doe_overwrite_clears_previous_calculations(sellar_doe_config, monkeypatch):
     """overwrite=True removes old calc folders and DOE_output.csv before running."""
     config_path, output_folder = sellar_doe_config
-    config_dict = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config_dict["design_of_experiments"]["overwrite"] = True
-    config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
     oad.generate_doe(config_path, output_folder=output_folder)
 
     stale_calc = output_folder / "calc_00"
@@ -892,6 +890,7 @@ def test_run_doe_overwrite_clears_previous_calculations(sellar_doe_config, monke
         output_folder=output_folder,
         max_workers=1,
         use_MPI_if_available=False,
+        overwrite=True,
     )
 
     assert not stale_calc.exists()
