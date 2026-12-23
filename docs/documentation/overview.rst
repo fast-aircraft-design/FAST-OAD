@@ -32,7 +32,8 @@ A FAST-OAD problem can be fully run from :ref:`command line interface<usage-cli>
 or from the Python API.
 
 Usage of Python API, including pre-processing and post-processing utilities are
-currently provided through :ref:`Python notebooks<python-usage>`.
+currently provided through :ref:`Python notebooks<python-usage>`. Batch runs of the same
+problem with different input values are described in :ref:`calc-runner`.
 
 **************************
 Overview of FAST-OAD files
