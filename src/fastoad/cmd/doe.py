@@ -36,8 +36,6 @@ _LOGGER = logging.getLogger(__name__)
 
 DOE_INPUTS_FILE_NAME = "DOE_inputs.csv"
 DOE_OUTPUT_FILE_NAME = "DOE_output.csv"
-DEFAULT_OUTPUT_FILE_NAME = "outputs.xml"
-DEFAULT_INPUT_FILE_NAME = "inputs.xml"
 CSV_SEPARATOR = ";"
 SUPPORTED_SAMPLING_METHODS = ("LHS", "FullFactorial", "Random")
 DEFAULT_SAMPLING_METHOD = "LHS"
@@ -514,14 +512,19 @@ def _find_calc_folders(output_folder: Path) -> list[tuple[int, Path]]:
 
 def _find_output_xml(
     calc_folder: Path,
-    output_file_name: str,
-    input_file_name: str,
+    output_file_name: str | None,
+    input_file_name: str | None,
 ) -> Path | None:
-    candidate = calc_folder / output_file_name
-    if candidate.is_file():
-        return candidate
+    if output_file_name:
+        candidate = calc_folder / output_file_name
+        if candidate.is_file():
+            return candidate
 
-    xml_candidates = [path for path in calc_folder.glob("*.xml") if path.name != input_file_name]
+    xml_candidates = [
+        path
+        for path in calc_folder.glob("*.xml")
+        if input_file_name is None or path.name != input_file_name
+    ]
     if len(xml_candidates) == 1:
         return xml_candidates[0]
     return None
@@ -760,8 +763,8 @@ def _get_input_values_for_case(
 
 def _load_converged_datafile(
     calc_folder: Path,
-    output_file_name: str,
-    input_file_name: str,
+    output_file_name: str | None,
+    input_file_name: str | None,
 ) -> DataFile | None:
     output_xml = _find_output_xml(calc_folder, output_file_name, input_file_name)
     if output_xml is None:
@@ -866,8 +869,8 @@ def collect_doe_data(
         output_file_name = Path(configuration.output_file_path).name
         input_file_name = Path(configuration.input_file_path).name
     else:
-        output_file_name = DEFAULT_OUTPUT_FILE_NAME
-        input_file_name = DEFAULT_INPUT_FILE_NAME
+        output_file_name = None
+        input_file_name = None
 
     if outputs is None:
         outputs = doe_definition.get("outputs") or []

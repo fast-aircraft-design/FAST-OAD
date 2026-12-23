@@ -145,12 +145,10 @@
       }
     },
     "input_file": {
-      "type": "string",
-      "default": "./inputs.xml"
+      "type": "string"
     },
     "output_file": {
-      "type": "string",
-      "default": "./outputs.xml"
+      "type": "string"
     },
     "imports": {
       "type": "object",
