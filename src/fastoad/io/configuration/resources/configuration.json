@@ -110,6 +110,24 @@
       "required": [
         "name"
       ]
+    },
+    "mission_variable": {
+      "$comment": "Definition of a mission output collected from the mission flight-point CSV",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "units": {
+          "type": "string"
+        },
+        "aggregation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
     }
   },
   "properties": {
@@ -127,12 +145,10 @@
       }
     },
     "input_file": {
-      "type": "string",
-      "default": "./inputs.xml"
+      "type": "string"
     },
     "output_file": {
-      "type": "string",
-      "default": "./outputs.xml"
+      "type": "string"
     },
     "imports": {
       "type": "object",
@@ -230,6 +246,66 @@
         "design_variables",
         "objective"
       ]
+    },
+    "design_of_experiments": {
+      "type": "object",
+      "properties": {
+        "output_folder": {
+          "type": "string"
+        },
+        "input_csv": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "optimize": {
+          "type": "boolean",
+          "default": false
+        },
+        "max_workers": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sampling": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "default": "LHS"
+            },
+            "n_samples": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "seed": {
+              "type": "integer",
+              "default": 42
+            }
+          }
+        },
+        "variables": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/variable"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/variable"
+          }
+        },
+        "mission_outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/mission_variable"
+          }
+        }
+      }
     }
   },
   "required": [

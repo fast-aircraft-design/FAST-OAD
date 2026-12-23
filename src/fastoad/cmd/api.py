@@ -37,6 +37,7 @@ from tabulate import tabulate
 import fastoad.openmdao.whatsopt
 from fastoad._utils.files import as_path, make_parent_dir
 from fastoad._utils.resource_management.copy import copy_resource, copy_resource_folder
+from fastoad.cmd import doe as _doe
 from fastoad.cmd.exceptions import (
     FastNoAvailableNotebookError,
     FastPathExistsError,
@@ -57,6 +58,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # Used for test purposes only
 _PROBLEM_CONFIGURATOR = None
+
+generate_doe = _doe.generate_doe
+run_doe = _doe.run_doe
+collect_doe_data = _doe.collect_doe_data
+read_doe_csv = _doe.read_doe_csv
 
 
 class UserFileType(Enum):

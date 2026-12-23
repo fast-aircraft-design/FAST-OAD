@@ -21,6 +21,7 @@ import logging
 import shutil
 import sys
 from abc import ABC, abstractmethod
+from copy import deepcopy
 from importlib import import_module
 from os import PathLike
 from pathlib import Path
@@ -59,6 +60,7 @@ KEY_OPTIMIZATION = "optimization"
 KEY_DESIGN_VARIABLES = "design_variables"
 KEY_CONSTRAINTS = "constraints"
 KEY_OBJECTIVE = "objective"
+KEY_DESIGN_OF_EXPERIMENTS = "design_of_experiments"
 JSON_SCHEMA_NAME = "configuration.json"
 
 
@@ -262,6 +264,25 @@ class FASTOADProblemConfigurator:
             for sec, elements in conf_dict.items():
                 optimization_definition[sec] = {elem["name"]: elem for elem in elements}
         return optimization_definition
+
+    def get_doe_definition(self) -> dict | None:
+        """
+        Returns the DOE settings of the configuration.
+
+        Relative paths (``output_folder`` and ``input_csv``) are made absolute,
+        using the folder of the configuration file as reference.
+
+        :return: the ``design_of_experiments`` section as a dict, or None if it is absent
+        """
+        doe_definition = self._data.get(KEY_DESIGN_OF_EXPERIMENTS)
+        if not doe_definition:
+            return None
+
+        doe_definition = deepcopy(doe_definition)
+        for key in ("output_folder", "input_csv"):
+            if doe_definition.get(key):
+                doe_definition[key] = self._make_absolute(doe_definition[key]).as_posix()
+        return doe_definition
 
     def set_optimization_definition(self, optimization_definition: dict):
         """

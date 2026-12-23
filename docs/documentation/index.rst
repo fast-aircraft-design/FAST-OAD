@@ -12,4 +12,5 @@ Here you will find the first things to know about FAST-OAD.
     Usage <usage>
     Process variables <variables>
     Mission computation <mission_module/index>
+    Design of experiments <design_of_experiments>
     Custom modules <custom_modules/index>

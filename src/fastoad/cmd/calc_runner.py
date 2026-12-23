@@ -214,14 +214,19 @@ class CalcRunner:
     ):
         """Iterator for providing inputs of :meth:`run`."""
         case_count = len(input_list)
-        n_digits = ceil(log10(case_count))
 
         for i, input_vars in enumerate(input_list):
-            calculation_folder = destination_folder / f"calc_{i:0{n_digits}d}"
+            calculation_folder = destination_folder / self.calculation_folder_name(i, case_count)
             if overwrite_subfolders or not calculation_folder.is_dir():
                 yield self, input_vars, calculation_folder
             else:
                 _LOGGER.info('Subfolder "%s" exists. Computation skipped', calculation_folder)
+
+    @staticmethod
+    def calculation_folder_name(case_index: int, case_count: int) -> str:
+        """Return the subfolder name for a case in a batch."""
+        n_digits = ceil(log10(case_count))
+        return f"calc_{case_index:0{n_digits}d}"
 
 
 @contextmanager
