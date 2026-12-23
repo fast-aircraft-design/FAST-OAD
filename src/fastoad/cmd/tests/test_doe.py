@@ -13,7 +13,6 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import os
 import shutil
 from pathlib import Path
 
@@ -79,16 +78,16 @@ def _write_mission_csv(calc_folder: Path, rows: list[dict]) -> Path:
     return mission_path
 
 
-def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: Path) -> dict:
-    """Build a Sellar DOE configuration using only paths relative to the config file."""
+def _sellar_config_dict(data_folder: Path, output_folder: Path) -> dict:
+    """Build a Sellar DOE configuration with absolute POSIX paths (safe across Windows drives)."""
     # Sellar inputs and x bounds (0-10) come from the repository Sellar example (sellar2.yml).
-    relative_data = Path(os.path.relpath(data_folder, config_folder)).as_posix()
-    relative_output = Path(os.path.relpath(output_folder, config_folder)).as_posix()
+    data_path = data_folder.resolve().as_posix()
+    output_path = output_folder.resolve().as_posix()
     return {
         "title": "DOE Sellar example",
-        "module_folders": [f"{relative_data}/cmd_sellar_example"],
-        "input_file": f"{relative_data}/inputs.xml",
-        "output_file": f"{relative_data}/outputs.xml",
+        "module_folders": [f"{data_path}/cmd_sellar_example"],
+        "input_file": f"{data_path}/inputs.xml",
+        "output_file": f"{data_path}/outputs.xml",
         "model": {
             "group": {
                 "nonlinear_solver": "om.NonlinearBlockGS(maxiter=100)",
@@ -98,7 +97,7 @@ def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: P
             "functions": {"id": "cmd_test.sellar.functions"},
         },
         "design_of_experiments": {
-            "output_folder": relative_output,
+            "output_folder": output_path,
             "sampling": {"method": "LHS", "n_samples": 3, "seed": 42},
             "variables": [{"name": "x", "lower": 0.0, "upper": 10.0}],
             "outputs": [{"name": "f"}, {"name": "g1"}],
@@ -106,12 +105,10 @@ def _sellar_config_dict(data_folder: Path, output_folder: Path, config_folder: P
     }
 
 
-def _sellar_optimization_config_dict(
-    data_folder: Path, output_folder: Path, config_folder: Path
-) -> dict:
+def _sellar_optimization_config_dict(data_folder: Path, output_folder: Path) -> dict:
     """Build a Sellar DOE configuration where each sample runs the SLSQP optimization."""
     # Sellar optimization settings mirror the repository sellar2.yml example.
-    config_dict = _sellar_config_dict(data_folder, output_folder, config_folder)
+    config_dict = _sellar_config_dict(data_folder, output_folder)
     config_dict["driver"] = "om.ScipyOptimizeDriver(optimizer='SLSQP', tol=1e-8)"
     config_dict["optimization"] = {
         "design_variables": [
@@ -137,7 +134,7 @@ def _sellar_optimization_config_dict(
 def sellar_doe_config(tmp_path):
     output_folder = tmp_path / "doe_output"
     config_path = tmp_path / "doe_sellar.yml"
-    config_dict = _sellar_config_dict(DATA_FOLDER_PATH, output_folder, config_path.parent)
+    config_dict = _sellar_config_dict(DATA_FOLDER_PATH, output_folder)
     config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
     return config_path, output_folder
 
@@ -146,9 +143,7 @@ def sellar_doe_config(tmp_path):
 def sellar_optimization_doe_config(tmp_path):
     output_folder = tmp_path / "doe_optimization_output"
     config_path = tmp_path / "doe_sellar_optimization.yml"
-    config_dict = _sellar_optimization_config_dict(
-        DATA_FOLDER_PATH, output_folder, config_path.parent
-    )
+    config_dict = _sellar_optimization_config_dict(DATA_FOLDER_PATH, output_folder)
     # Preserve model component order, as in the repository sellar2.yml example.
     config_path.write_text(yaml.safe_dump(config_dict, sort_keys=False), encoding="utf-8")
     return config_path, output_folder
@@ -491,13 +486,18 @@ def test_read_doe_csv_reads_one_header_file(tmp_path):
     assert_allclose(data_frame["x"], [1.0, 2.0], rtol=RTOL, atol=ATOL)
 
 
-def test_configuration_doe_definition_resolves_relative_paths(sellar_doe_config):
-    """get_doe_definition returns DOE settings with paths resolved from the config folder."""
-    config_path, output_folder = sellar_doe_config
-    configuration = FASTOADProblemConfigurator(config_path)
-    doe_definition = configuration.get_doe_definition()
+def test_configuration_doe_definition_resolves_relative_paths(sellar_doe_config, tmp_path):
+    """get_doe_definition resolves relative output_folder from the config file folder."""
+    config_path, _ = sellar_doe_config
+    config_dict = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config_dict["design_of_experiments"]["output_folder"] = "relative_doe_output"
+    relative_config_path = tmp_path / "doe_sellar_relative.yml"
+    relative_config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
 
-    assert Path(doe_definition["output_folder"]).resolve() == output_folder.resolve()
+    doe_definition = FASTOADProblemConfigurator(relative_config_path).get_doe_definition()
+
+    expected_output = (relative_config_path.parent / "relative_doe_output").resolve()
+    assert Path(doe_definition["output_folder"]).resolve() == expected_output
     assert doe_definition["sampling"]["method"] == "LHS"
     assert len(doe_definition["variables"]) == 1
 
@@ -633,7 +633,7 @@ def test_generate_doe_from_config_input_csv_normalises_samples(sellar_doe_config
     input_csv = tmp_path / "external_samples.csv"
     pd.DataFrame({"x": [1.5, 3.5, 7.5]}).to_csv(input_csv, index=False)
 
-    config_dict = _sellar_config_dict(DATA_FOLDER_PATH, default_output, tmp_path)
+    config_dict = _sellar_config_dict(DATA_FOLDER_PATH, default_output)
     config_dict["design_of_experiments"]["input_csv"] = input_csv.name
     config_dict["design_of_experiments"].pop("variables")
     config_path = tmp_path / "doe_with_input_csv.yml"
