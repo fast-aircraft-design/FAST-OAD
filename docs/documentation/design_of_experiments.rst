@@ -283,6 +283,36 @@ section (the configuration file is still needed to run the FAST-OAD model):
 Available sampling methods (``pydoe``): ``LHS``, ``FullFactorial`` (``n_samples`` is the
 number of levels per variable), and ``Random``. The same ``seed`` gives identical samples.
 
+.. _doe-configless:
+
+*********************************************
+Collecting without a configuration file
+*********************************************
+
+``collect_doe_data`` can be called without a configuration file by passing the outputs,
+mission outputs and output folder explicitly. In that case, the XML file names can be
+given directly in the API with ``output_file_name`` and ``input_file_name``:
+
+.. code:: python
+
+    import fastoad.api as oad
+
+    oad.collect_doe_data(
+        output_folder="./DOE",
+        outputs=[{"name": "data:weight:aircraft:MTOW", "units": "t"}],
+        output_file_name="problem_outputs.xml",
+        input_file_name="problem_inputs.xml",
+    )
+
+These names are only API arguments; they are not configuration file keys. When a
+configuration file is provided, the XML names are read directly from its
+``output_file`` and ``input_file`` settings.
+
+If ``output_file_name`` is not given (or the file is not found), the collector looks for
+the single ``.xml`` file in each ``calc_*`` folder, ignoring ``input_file_name`` if it is
+provided. If exactly one XML file is found, it is used as the output file; if several
+XML files remain, the case is skipped.
+
 .. _doe-optimization:
 
 **********************

@@ -760,6 +760,35 @@ def test_collect_doe_data_keeps_row_with_nan_when_mission_csv_missing(tmp_path):
     assert result[("sizing_mission:CL", "output", "-")].isna().all()
 
 
+def test_collect_doe_data_uses_explicit_xml_names_without_configuration(tmp_path):
+    """Without a configuration file, explicit output/input XML names select the output XML."""
+    output_folder = tmp_path / "doe_explicit_xml"
+    oad.generate_doe(
+        variables=[{"name": "x", "lower": 0.0, "upper": 1.0}],
+        sampling_method="FullFactorial",
+        n_samples=1,
+        output_folder=output_folder,
+    )
+    calc_0 = output_folder / "calc_0"
+    output_path = _write_outputs_xml(
+        calc_0,
+        {"f": (10.0, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
+    )
+    output_path.rename(calc_0 / "problem_outputs.xml")
+    # A second XML file makes the explicit output name necessary.
+    (calc_0 / "problem_inputs.xml").write_text("<FASTOAD_model/>", encoding="utf-8")
+
+    result = oad.collect_doe_data(
+        output_folder=output_folder,
+        outputs=[{"name": "f"}],
+        output_file_name="problem_outputs.xml",
+        input_file_name="problem_inputs.xml",
+    )
+
+    assert list(result[("ID", "-", "")]) == [0]
+    assert result[("f", "output", "")].iloc[0] == pytest.approx(10.0)
+
+
 def test_collect_doe_data_returns_nan_when_no_cruise_rows(tmp_path):
     """A mission CSV without cruise rows yields NaN mission outputs and keeps the case."""
     output_folder = tmp_path / "doe_no_cruise"

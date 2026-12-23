@@ -832,6 +832,8 @@ def collect_doe_data(
     doe_csv_path: str | PathLike | None = None,
     outputs: list[dict] | None = None,
     mission_outputs: list[dict] | None = None,
+    output_file_name: str | None = None,
+    input_file_name: str | None = None,
     output_csv_name: str = DOE_OUTPUT_FILE_NAME,
 ) -> pd.DataFrame:
     """
@@ -841,6 +843,12 @@ def collect_doe_data(
     ``input_csv``, or an explicit ``doe_csv_path``). Requested variables are collected from
     the output XML and, for mission outputs, aggregated on the cruise flight points of the
     mission flight-point CSV.
+
+    When a configuration file is provided, the output and input XML names are read from it.
+    When collecting without a configuration file, ``output_file_name`` and
+    ``input_file_name`` can be given explicitly through the API. If ``output_file_name`` is
+    not given or not found, the single XML file in the ``calc_*`` folder is used (ignoring
+    ``input_file_name`` if provided); if several XML files remain, the case is skipped.
 
     Cases that are not converged (unreadable output XML, mission ``all_targets_reached``
     equal to 0, or all requested outputs NaN/inf) are skipped: the output CSV contains only
@@ -855,6 +863,10 @@ def collect_doe_data(
     :param outputs: list of dicts with ``name`` and optional ``units`` (from output XML)
     :param mission_outputs: list of dicts with ``name`` (``<mission>:<field>``), optional
                             ``units`` and ``aggregation``
+    :param output_file_name: output XML file name in each calc folder, for config-less
+                             collection (read from the configuration when provided)
+    :param input_file_name: input XML file name in each calc folder, for config-less
+                            collection (read from the configuration when provided)
     :param output_csv_name: name of the collected CSV file
     :return: the collected DataFrame
     """
@@ -868,9 +880,6 @@ def collect_doe_data(
     if configuration is not None:
         output_file_name = Path(configuration.output_file_path).name
         input_file_name = Path(configuration.input_file_path).name
-    else:
-        output_file_name = None
-        input_file_name = None
 
     if outputs is None:
         outputs = doe_definition.get("outputs") or []
