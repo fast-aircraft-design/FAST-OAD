@@ -123,6 +123,9 @@
         },
         "aggregation": {
           "type": "string"
+        },
+        "applies_to": {
+          "type": "string"
         }
       },
       "required": [

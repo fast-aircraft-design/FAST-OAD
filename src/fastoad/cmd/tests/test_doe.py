@@ -195,6 +195,38 @@ def mission_doe_folder(tmp_path):
     return output_folder
 
 
+@pytest.fixture
+def scoped_mission_doe_folder(tmp_path):
+    # [TO VALIDATE] Synthetic values chosen so that mission/route/phase/segment maxima are distinct.
+    output_folder = tmp_path / "doe_scoped_mission"
+    oad.generate_doe(
+        variables=[{"name": "x", "lower": 0.0, "upper": 1.0}],
+        sampling_method="FullFactorial",
+        n_samples=1,
+        output_folder=output_folder,
+    )
+    calc_0 = output_folder / "calc_0"
+    _write_outputs_xml(
+        calc_0,
+        {"f": (10.0, ""), "data:mission:sizing:all_targets_reached": (1.0, "")},
+    )
+    _write_mission_csv(
+        calc_0,
+        [
+            _mission_row("sizing:main_route:climb:altitude_change", 0.0, 0.2, 0.02, 1e-5),
+            _mission_row("sizing:main_route:climb:altitude_change", 10.0, 0.3, 0.03, 2e-5),
+            _mission_row("sizing:main_route:climb:speed_change", 0.0, 0.9, 0.09, 9e-5),
+            _mission_row("sizing:main_route:cruise", 0.0, 0.5, 0.04, 3e-5),
+            _mission_row("sizing:main_route:cruise", 10.0, 0.7, 0.05, 4e-5),
+            _mission_row("sizing:main_route:descent:altitude_change", 0.0, 0.6, 0.06, 5e-5),
+            _mission_row("sizing:main_route:descent:altitude_change", 10.0, 0.8, 0.07, 6e-5),
+            _mission_row("sizing:diversion:cruise", 0.0, 0.1, 0.01, 1e-5),
+            _mission_row("sizing:global_reserve", 0.0, 0.95, 0.08, 8e-5),
+        ],
+    )
+    return output_folder
+
+
 def test_mean_aggregation_returns_arithmetic_mean():
     """Arithmetic mean equals the sum of values divided by their count (analytical definition)."""
     values = np.array([0.5, 0.6, 0.7])
@@ -660,6 +692,126 @@ def test_collect_doe_data_aggregates_mission_outputs_on_main_route_cruise(missio
         rtol=RTOL,
         atol=ATOL,
     )
+
+
+def test_collect_mission_output_applies_to_whole_mission(scoped_mission_doe_folder):
+    """A mission-only applies_to scope aggregates all flight points of that mission."""
+    result = oad.collect_doe_data(
+        output_folder=scoped_mission_doe_folder,
+        outputs=[{"name": "f"}],
+        mission_outputs=[
+            {
+                "name": "sizing:CL",
+                "applies_to": "sizing",
+                "units": "-",
+                "aggregation": "max",
+            }
+        ],
+    )
+    assert result[("sizing:CL", "output", "-")].iloc[0] == pytest.approx(0.95)
+
+
+def test_collect_mission_output_applies_to_route(scoped_mission_doe_folder):
+    """A route applies_to scope aggregates only that route's flight points (scope prefix)."""
+    result = oad.collect_doe_data(
+        output_folder=scoped_mission_doe_folder,
+        outputs=[{"name": "f"}],
+        mission_outputs=[
+            {
+                "name": "sizing:main_route:CL",
+                "applies_to": "sizing:main_route",
+                "units": "-",
+                "aggregation": "max",
+            }
+        ],
+    )
+    assert result[("sizing:main_route:CL", "output", "-")].iloc[0] == pytest.approx(0.9)
+
+
+def test_collect_mission_output_applies_to_phase(scoped_mission_doe_folder):
+    """A phase applies_to scope aggregates only flight points below that phase (scope prefix)."""
+    result = oad.collect_doe_data(
+        output_folder=scoped_mission_doe_folder,
+        outputs=[{"name": "f"}],
+        mission_outputs=[
+            {
+                "name": "sizing:main_route:climb:CL",
+                "applies_to": "sizing:main_route:climb",
+                "units": "-",
+                "aggregation": "max",
+            }
+        ],
+    )
+    assert result[("sizing:main_route:climb:CL", "output", "-")].iloc[0] == pytest.approx(0.9)
+
+
+def test_collect_mission_output_applies_to_segment(scoped_mission_doe_folder):
+    """A segment applies_to scope aggregates only that segment's flight points (scope prefix)."""
+    result = oad.collect_doe_data(
+        output_folder=scoped_mission_doe_folder,
+        outputs=[{"name": "f"}],
+        mission_outputs=[
+            {
+                "name": "sizing:main_route:climb:altitude_change:CL",
+                "applies_to": "sizing:main_route:climb:altitude_change",
+                "units": "-",
+                "aggregation": "max",
+            }
+        ],
+    )
+    assert result[("sizing:main_route:climb:altitude_change:CL", "output", "-")].iloc[
+        0
+    ] == pytest.approx(0.3)
+
+
+def test_collect_mission_output_applies_to_missing_scope_returns_nan(scoped_mission_doe_folder):
+    """A missing applies_to scope gives NaN without skipping a valid calculation."""
+    result = oad.collect_doe_data(
+        output_folder=scoped_mission_doe_folder,
+        outputs=[{"name": "f"}],
+        mission_outputs=[
+            {
+                "name": "sizing:CL",
+                "applies_to": "sizing:missing_route",
+                "units": "-",
+                "aggregation": "max",
+            }
+        ],
+    )
+    assert result[("f", "output", "")].iloc[0] == pytest.approx(10.0)
+    assert result[("sizing:CL", "output", "-")].isna().all()
+
+
+def test_collect_mission_output_rejects_invalid_applies_to(tmp_path):
+    """An applies_to scope with an empty hierarchy component must raise ValueError."""
+    folder = tmp_path / "doe"
+    folder.mkdir()
+    with pytest.raises(ValueError, match="Invalid 'applies_to'"):
+        oad.collect_doe_data(
+            output_folder=folder,
+            mission_outputs=[
+                {"name": "sizing:CL", "applies_to": "sizing::main_route", "units": "-"}
+            ],
+        )
+
+
+def test_configuration_accepts_mission_output_applies_to(tmp_path):
+    """The configuration schema accepts the applies_to keyword on mission outputs."""
+    output_folder = tmp_path / "doe_output"
+    config_dict = _sellar_config_dict(DATA_FOLDER_PATH, output_folder, tmp_path)
+    config_dict["design_of_experiments"]["mission_outputs"] = [
+        {
+            "name": "sizing:CL",
+            "applies_to": "sizing:main_route",
+            "units": "-",
+            "aggregation": "max",
+        }
+    ]
+    config_path = tmp_path / "doe_scoped.yml"
+    config_path.write_text(yaml.safe_dump(config_dict), encoding="utf-8")
+
+    doe_definition = FASTOADProblemConfigurator(config_path).get_doe_definition()
+    assert doe_definition["mission_outputs"][0]["applies_to"] == "sizing:main_route"
 
 
 def test_collect_doe_data_keeps_row_with_nan_when_mission_csv_missing(tmp_path):

@@ -578,12 +578,46 @@ def _validate_outputs(outputs: list[dict], section_name: str) -> None:
             raise ValueError(f"Each entry in '{section_name}' must define a 'name'.")
 
 
+def _normalize_applies_to(applies_to) -> str:
+    """Validate and normalise an optional colon-separated mission scope path."""
+    if applies_to is None:
+        return ""
+    scope = str(applies_to).strip()
+    if not scope:
+        return ""
+    parts = [part.strip() for part in scope.split(":")]
+    if any(not part for part in parts):
+        raise ValueError(
+            f"Invalid 'applies_to' value '{applies_to}'. Use a colon-separated mission path "
+            "such as 'mission', 'mission:route' or 'mission:route:phase:segment'."
+        )
+    return ":".join(parts)
+
+
+def _parse_mission_output_definition(mission_output: dict) -> tuple[str, str, str]:
+    """Return (mission_name, field, applies_to) from a mission output definition."""
+    full_name = str(mission_output.get("name", ""))
+    applies_to = _normalize_applies_to(mission_output.get("applies_to"))
+    if applies_to:
+        mission_name = applies_to.split(":", 1)[0]
+        field = full_name.rsplit(":", 1)[-1].strip()
+    else:
+        mission_name, field = full_name.split(":", 1)
+        field = field.strip()
+    if not mission_name or not field:
+        raise ValueError(f"Invalid mission output definition for name '{full_name}'.")
+    return mission_name, field, applies_to
+
+
 def _validate_mission_outputs(mission_outputs: list[dict]) -> None:
     _validate_outputs(mission_outputs, "mission_outputs")
     for mission_output in mission_outputs:
         name = str(mission_output["name"])
         if ":" not in name:
-            raise ValueError(f"Mission output name must be '<mission_name>:<field>', got '{name}'.")
+            raise ValueError(
+                f"Mission output name must contain '<mission_name>:<field>', got '{name}'."
+            )
+        _parse_mission_output_definition(mission_output)
         aggregation = str(mission_output.get("aggregation") or DEFAULT_AGGREGATION)
         if aggregation not in AGGREGATIONS:
             raise ValueError(
@@ -643,37 +677,50 @@ def _get_unit_from_column(column_name: str) -> str:
     return match.group(1) if match else ""
 
 
+def _mission_scope_mask(
+    names: pd.Series,
+    mission_name: str,
+    applies_to: str,
+) -> pd.Series:
+    """Build the flight-point selection mask for a scope or the legacy cruise default."""
+    if applies_to:
+        return names.str.startswith(f"{applies_to}:") | names.eq(applies_to)
+    return (
+        names.str.startswith(f"{mission_name}:")
+        & names.str.endswith(MISSION_CRUISE_SUFFIX)
+        & ~names.str.contains(MISSION_DIVERSION_KEYWORD, case=False)
+    )
+
+
 def _compute_mission_output(
     mission_data: pd.DataFrame,
     mission_name: str,
     field: str,
     aggregation: str,
     target_unit: str,
+    applies_to: str = "",
 ) -> tuple[float, str]:
-    """Compute one aggregated mission output on the main-route cruise flight points."""
+    """Compute one aggregated mission output on a mission scope (or legacy cruise default)."""
     names = mission_data["name"].astype(str)
-    cruise_mask = (
-        names.str.startswith(f"{mission_name}:")
-        & names.str.endswith(MISSION_CRUISE_SUFFIX)
-        & ~names.str.contains(MISSION_DIVERSION_KEYWORD, case=False)
-    )
-    cruise_data = mission_data.loc[cruise_mask]
-    if cruise_data.empty:
-        _LOGGER.warning("No cruise flight points found for mission '%s'.", mission_name)
+    scope_mask = _mission_scope_mask(names, mission_name, applies_to)
+    scope_data = mission_data.loc[scope_mask]
+    scope_label = applies_to or f"{mission_name} (main-route cruise)"
+    if scope_data.empty:
+        _LOGGER.warning("No flight points found for mission scope '%s'.", scope_label)
         return np.nan, target_unit
 
-    column = _resolve_mission_column(cruise_data, field)
+    column = _resolve_mission_column(scope_data, field)
     if column is None:
-        _LOGGER.warning("Mission variable '%s' not found for mission '%s'.", field, mission_name)
+        _LOGGER.warning("Mission variable '%s' not found for scope '%s'.", field, scope_label)
         return np.nan, target_unit
 
     source_unit = _get_unit_from_column(column)
-    values = pd.to_numeric(cruise_data[column], errors="coerce").to_numpy(dtype=float)
+    values = pd.to_numeric(scope_data[column], errors="coerce").to_numpy(dtype=float)
 
     time_values = None
-    time_column = _find_time_column(cruise_data)
+    time_column = _find_time_column(scope_data)
     if time_column is not None:
-        time_values = pd.to_numeric(cruise_data[time_column], errors="coerce").to_numpy(dtype=float)
+        time_values = pd.to_numeric(scope_data[time_column], errors="coerce").to_numpy(dtype=float)
 
     value = AGGREGATIONS[aggregation](values, time_values)
     output_unit = target_unit or source_unit
@@ -706,7 +753,7 @@ def _collect_mission_outputs(
         full_name = str(mission_output.get("name", ""))
         target_unit = str(mission_output.get("units") or "")
         aggregation = str(mission_output.get("aggregation") or DEFAULT_AGGREGATION)
-        mission_name, field = full_name.split(":", 1)
+        mission_name, field, applies_to = _parse_mission_output_definition(mission_output)
 
         if mission_name not in mission_cache:
             mission_cache[mission_name] = _find_mission_csv(calc_folder, mission_name)
@@ -720,7 +767,7 @@ def _collect_mission_outputs(
             continue
 
         collected[full_name] = _compute_mission_output(
-            mission_data, mission_name, field, aggregation, target_unit
+            mission_data, mission_name, field, aggregation, target_unit, applies_to
         )
 
     return collected
@@ -830,8 +877,8 @@ def collect_doe_data(
 
     Inputs come from the DOE input CSV (generated ``DOE_inputs.csv``, configuration
     ``input_csv``, or an explicit ``doe_csv_path``). Requested variables are collected from
-    the output XML and, for mission outputs, aggregated on the cruise flight points of the
-    mission flight-point CSV.
+    the output XML and, for mission outputs, aggregated on the requested ``applies_to``
+    scope (or on the main-route cruise flight points by default).
 
     Cases that are not converged (unreadable output XML, mission ``all_targets_reached``
     equal to 0, or all requested outputs NaN/inf) are skipped: the output CSV contains only
@@ -845,7 +892,7 @@ def collect_doe_data(
     :param doe_csv_path: CSV with input samples (3-header or one-header)
     :param outputs: list of dicts with ``name`` and optional ``units`` (from output XML)
     :param mission_outputs: list of dicts with ``name`` (``<mission>:<field>``), optional
-                            ``units`` and ``aggregation``
+                            ``units``, ``aggregation`` and ``applies_to`` scope path
     :param output_csv_name: name of the collected CSV file
     :return: the collected DataFrame
     """

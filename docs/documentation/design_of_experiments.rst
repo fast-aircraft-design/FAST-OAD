@@ -68,20 +68,26 @@ The DOE is configured in the same YAML configuration file as your FAST-OAD proce
         - name: data:mission:sizing:needed_block_fuel
           units: kg
 
-      # Mission outputs aggregated over the cruise flight points.
-      # Name format: <mission_name>:<flight_point_field> (safe identifier: no spaces,
-      # brackets or parentheses). The mission CSV column is found from the field name
-      # (CL -> "CL [-]", sfc -> "sfc [kg/N/s]", ...).
+      # Mission outputs aggregated on a mission/route/phase/segment scope.
+      # Name format: <mission_name>[:<part>...]:<flight_point_field> (safe identifier:
+      # no spaces, brackets or parentheses). The mission CSV column is found from the
+      # field name (CL -> "CL [-]", sfc -> "sfc [kg/N/s]", ...).
+      # `applies_to` uses the same colon-separated hierarchy as mission XML variable
+      # names and flight-point `name` values. If omitted, the v1 default remains
+      # main-route cruise (excluding diversion).
       mission_outputs:
         - name: sizing_mission:CL
-          units: "-"
-          aggregation: mean_time   # mean_time (default) | mean | min | max
-        - name: sizing_mission:CD
+          applies_to: sizing_mission                  # whole mission
           units: "-"
           aggregation: max
-        - name: sizing_mission:sfc
+        - name: sizing_mission:main_route:CD
+          applies_to: sizing_mission:main_route        # route only
+          units: "-"
+          aggregation: max
+        - name: sizing_mission:main_route:cruise:sfc
+          applies_to: sizing_mission:main_route:cruise # phase/segment only
           units: g/kN/s
-          aggregation: mean
+          aggregation: mean_time   # mean_time (default) | mean | min | max
 
 The ``output_folder`` can always be overridden in the Python calls below.
 
@@ -292,19 +298,59 @@ There are no other filters in this version (no outlier filtering, no validity-do
 checks). A requested variable that is missing in one calculation simply gives a ``NaN``
 cell with a warning, without stopping the collection.
 
-************************************
-Mission outputs (cruise aggregation)
-************************************
+*****************************************
+Mission outputs (scoped aggregation)
+*****************************************
 
-Mission outputs are requested as ``<mission_name>:<field>``, for example
-``sizing_mission:CL``. The mission name is the one used in the mission model and in the
-flight-point ``name`` column (``sizing_mission:main_route:cruise``). The field is a
-flight-point field; the matching CSV column is looked up by name (``CL`` matches
-``CL [-]``, ``sfc`` matches ``sfc [kg/N/s]``).
+Mission outputs are requested as ``<mission_name>[:<part>...]:<field>``, for example
+``sizing_mission:CL`` or ``sizing_mission:main_route:cruise:CL``. The field is the last
+colon-separated token of ``name``; the matching CSV column is looked up by name (``CL``
+matches ``CL [-]``, ``sfc`` matches ``sfc [kg/N/s]``). The mission name and scope are
+taken from ``applies_to`` when it is given; otherwise the first token of ``name`` is the
+mission name and the v1 default scope is used.
 
-The value is computed on the **main-route cruise** flight points of that mission
-(``name`` starts with ``<mission_name>:``, ends with ``:cruise``, and does not contain
-``diversion``). The available aggregations are:
+``applies_to`` describes where the aggregation is computed, using the same
+colon-separated hierarchy as mission XML variable names and the flight-point ``name``
+column (for example ``sizing_mission:main_route:cruise``). The selected flight points
+are all rows whose ``name`` is equal to the scope or starts with ``<scope>:``:
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``applies_to`` value
+     - Aggregation scope
+   * - ``sizing_mission``
+     - whole mission (all flight points of that mission)
+   * - ``sizing_mission:main_route``
+     - only the ``main_route`` route
+   * - ``sizing_mission:main_route:climb``
+     - only the ``climb`` phase (all its segments)
+   * - ``sizing_mission:main_route:climb:altitude_change``
+     - only the ``altitude_change`` segment
+
+For example, the same field ``CL`` can be aggregated on different scopes (the output
+column names stay unique because the scope path is part of ``name``):
+
+.. code:: yaml
+
+    mission_outputs:
+      - name: sizing_mission:CL
+        applies_to: sizing_mission
+        units: "-"
+        aggregation: max
+      - name: sizing_mission:main_route:CL
+        applies_to: sizing_mission:main_route
+        units: "-"
+        aggregation: max
+      - name: sizing_mission:main_route:cruise:CL
+        applies_to: sizing_mission:main_route:cruise
+        units: "-"
+        aggregation: mean_time
+
+If ``applies_to`` is omitted, the v1 default is kept: the value is computed on the
+**main-route cruise** flight points of the mission (``name`` starts with
+``<mission_name>:``, ends with ``:cruise``, and does not contain ``diversion``). The
+available aggregations are:
 
 .. list-table::
    :header-rows: 1
@@ -316,9 +362,9 @@ The value is computed on the **main-route cruise** flight points of that mission
    * - ``mean``
      - arithmetic mean
    * - ``min``
-     - minimum on the cruise flight points
+     - minimum on the selected flight points
    * - ``max``
-     - maximum on the cruise flight points
+     - maximum on the selected flight points
 
 The time-weighted mean uses the trapezoidal rule:
 
