@@ -40,7 +40,7 @@ from fastoad.gui.analysis_and_plots import (
 from fastoad.gui.mission_viewer import MissionViewer
 from fastoad.gui.optimization_viewer import OptimizationViewer
 from fastoad.gui.variable_viewer import VariableViewer
-from fastoad.io import DataFile
+from fastoad.io import DataFile, read_csv, write_csv
 from fastoad.io.configuration import FASTOADProblemConfigurator
 from fastoad.model_base import Atmosphere, AtmosphereSI, FlightPoint
 from fastoad.model_base.datacls import MANDATORY_FIELD
@@ -120,8 +120,10 @@ __all__ = [
     "optimization_viewer",
     "optimize_problem",
     "payload_range_plot",
+    "read_csv",
     "variable_viewer",
     "wing_geometry_plot",
+    "write_csv",
     "write_n2",
     "write_xdsm",
 ]

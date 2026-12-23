@@ -105,6 +105,25 @@ The available parameters for this module are:
 
     If relative, the path of configuration file will be used as basis.
 
+    The file uses the common FAST-OAD multi-header CSV format: ``;`` separator and three
+    header rows giving the variable name, its type (``output``, or ``-`` for the ``ID``
+    column) and its unit (empty for string fields, ``-`` for dimensionless quantities).
+    The columns are stored as a pandas ``MultiIndex`` named ``name``, ``type`` and
+    ``unit``. The first column ``ID`` contains the 0-based flight-point row index.
+
+    .. code:: text
+
+        ID;time;altitude;mach;name
+        -;output;output;output;output
+        ;s;m;-;
+        0;0.0;0.0;0.0;sizing:taxi_out
+        1;60.0;0.0;0.0;sizing:taxi_out
+
+    Such files can be read with ``fastoad.io.csv.read_csv`` (also available as
+    ``fastoad.api.read_csv``), which auto-detects this format and legacy single-header
+    files whose columns are named ``field [unit]``. Legacy files are deprecated and
+    will not be supported anymore; see :ref:`csv-migration` for migration instructions.
+
 
 :code:`mission_name`
 ====================
@@ -199,3 +218,30 @@ The available parameters for this module are:
     If :code:`true`, TOW for the mission will be considered equal to MTOW and mission payload will
     be considered equal to design payload (variable :code:`data:weight:aircraft:payload`).
     Therefore, mission computation will be linked to the sizing process.
+
+
+.. _csv-migration:
+
+******************************
+Migrating legacy CSV files
+******************************
+
+Mission flight-point CSV files used to use a legacy single-header format, with columns
+such as ``altitude [m]`` containing both the variable name and the unit. This format is
+deprecated and will not be supported anymore. FAST-OAD now writes the common
+multi-header format described in :code:`out_file` above.
+
+When an old file is read with ``fastoad.io.csv.read_csv`` (also available as
+``fastoad.api.read_csv``), a warning is emitted and points to this section. The reader
+auto-detects both formats. To migrate an old file to the new multi-header format:
+
+.. code:: python
+
+    from fastoad.io.csv import read_csv, write_csv
+
+    old_data = read_csv("old_flight_points.csv", convert_legacy=True)
+    write_csv(old_data, "flight_points.csv")
+
+With ``convert_legacy=True``, columns like ``altitude [m]`` are converted to
+``("altitude", "output", "m")`` and an ``ID`` column is added. The resulting DataFrame
+can then be written with ``write_csv`` in the new three-header format.

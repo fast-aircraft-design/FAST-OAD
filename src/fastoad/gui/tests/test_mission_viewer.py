@@ -20,6 +20,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from fastoad.io.csv import read_csv, write_csv
+
 from ..mission_viewer import MissionViewer
 
 DATA_FOLDER_PATH = Path(__file__).parent / "data"
@@ -85,6 +87,21 @@ def test_mission_display():
 
     assert mission_viewer._x_widget.value == "consumed_fuel [kg]"
     # It's missing the ground distance column so it will use the column at index 1
+    assert mission_viewer._y_widget.value == "altitude [m]"
+
+
+def test_mission_viewer_reads_multiheader_csv(tmp_path):
+    """
+    The mission viewer reads the new three-header CSV format, using the same plot labels.
+    """
+    new_filename = tmp_path / "flight_points_multiheader.csv"
+    write_csv(read_csv(DATA_FOLDER_PATH / "flight_points.csv", convert_legacy=True), new_filename)
+
+    mission_viewer = MissionViewer()
+    mission_viewer.add_mission(new_filename)
+    mission_viewer.display()
+
+    assert mission_viewer._x_widget.value == "ground_distance [m]"
     assert mission_viewer._y_widget.value == "altitude [m]"
 
 

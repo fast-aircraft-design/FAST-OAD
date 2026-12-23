@@ -23,6 +23,7 @@ import plotly.graph_objects as go
 from IPython.display import clear_output, display
 
 from fastoad._utils.files import as_path
+from fastoad.io.csv import read_csv
 from fastoad.model_base import FlightPoint
 
 
@@ -51,7 +52,7 @@ class MissionViewer:
         :param name: name to give to the mission
         """
         if isinstance(mission_data, pd.DataFrame):
-            self.missions[name] = mission_data
+            self.missions[name] = self._to_plot_dataframe(mission_data)
         else:
             mission_data = as_path(mission_data)
             if (
@@ -59,7 +60,9 @@ class MissionViewer:
                 and mission_data.suffix == ".csv"
                 and mission_data.is_file()
             ):
-                self.missions[name] = pd.read_csv(mission_data, index_col=0)
+                self.missions[name] = self._to_plot_dataframe(
+                    read_csv(mission_data, convert_legacy=True)
+                )
             else:
                 raise TypeError("Unknown type for mission data, please use .csv of DataFrame")
 
@@ -135,6 +138,21 @@ class MissionViewer:
 
             fig = go.FigureWidget(fig)
             display(fig)
+
+    @staticmethod
+    def _to_plot_dataframe(data_frame: pd.DataFrame) -> pd.DataFrame:
+        """Convert multi-header mission data to display labels such as ``altitude [m]``."""
+        if not isinstance(data_frame.columns, pd.MultiIndex):
+            return data_frame
+
+        data_frame = data_frame.copy()
+        id_column = ("ID", "-", "")
+        if id_column in data_frame.columns:
+            data_frame = data_frame.drop(columns=[id_column])
+        data_frame.columns = [
+            f"{name} [{unit}]" if unit else str(name) for name, _type, unit in data_frame.columns
+        ]
+        return data_frame
 
     @staticmethod
     def _get_label(keys: pd.Index, quantity_name: str, default_idx: int):
